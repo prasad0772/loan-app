@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Scenario Comparison — CrediLens{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>Side-by-Side Scenario &amp; Applicant Comparison</h1>
+    <p>Compare decisions, default probabilities, expected loss, APR, and shifted TreeSHAP drivers across 2–3 evaluations or counterfactual presets.</p>
+  </div>
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('underwriting.history_page') }}">← Back to History</a>
+</section>
+
+{% if not columns %}
+  <section class="card"><p>Select 2–3 records from <a href="{{ url_for('underwriting.history_page') }}">History</a> to compare them side by side.</p></section>
+{% else %}
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Metric</th>
+            {% for col in columns %}<th class="num">{{ col.label }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Decision</td>{% for col in columns %}<td class="num"><span class="pill pill-{{ col.result.decision_tone }}">{{ col.result.decision }}</span></td>{% endfor %}</tr>
+          <tr><td>Default PD (%)</td>{% for col in columns %}<td class="num"><strong>{{ col.result.risk_pct }}%</strong>{% if not loop.first %} <span style="font-size:11.5px; color:var(--text-subtle);">({{ '%+.1f'|format(col.result.risk_pct - base_pd) }} pp)</span>{% endif %}</td>{% endfor %}</tr>
+          <tr><td>Risk Tier</td>{% for col in columns %}<td class="num">{{ col.result.risk_category }}</td>{% endfor %}</tr>
+          <tr><td>Requested Loan</td>{% for col in columns %}<td class="num">{{ col.result.requested_loan|inr }}</td>{% endfor %}</tr>
+          <tr><td>Recommended Loan</td>{% for col in columns %}<td class="num">{{ col.result.recommended_loan|inr }}</td>{% endfor %}</tr>
+          <tr><td>Total FOIR</td>{% for col in columns %}<td class="num">{{ col.result.foir_pct }}%</td>{% endfor %}</tr>
+          <tr><td>Risk-Based APR</td>{% for col in columns %}<td class="num">{{ col.result.offered_apr_pct }}%</td>{% endfor %}</tr>
+          <tr><td>Expected Loss</td>{% for col in columns %}<td class="num">{{ col.result.expected_loss|inr }}</td>{% endfor %}</tr>
+          <tr><td>Collateral</td>{% for col in columns %}<td class="num">{{ 'Yes' if col.application.collateral == 1 else 'No' }}</td>{% endfor %}</tr>
+          <tr><td>Liquid Savings</td>{% for col in columns %}<td class="num">{{ col.application.savings|inr }}</td>{% endfor %}</tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="grid-{{ columns|length if columns|length <= 3 else 3 }}">
+    {% for col in columns %}
+      <section class="card">
+        <h3 class="card-title" style="margin-bottom:10px;">{{ col.label }} — Top SHAP Drivers</h3>
+        <div class="shap-list">
+          {% for item in col.explanation.top_contributions[:6] %}
+            <div class="shap-row" style="grid-template-columns:1fr 80px;">
+              <span style="font-size:12.5px;"><strong>{{ item.label }}</strong> ({{ item.display_value }})</span>
+              <span class="shap-num {% if item.direction == 'increases_risk' %}up{% else %}down{% endif %}">{{ '%+.3f'|format(item.shap_value) }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

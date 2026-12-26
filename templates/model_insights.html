@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}Model Insights & Evaluation — CrediLens{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1 data-i18n="insights_title">Model Evaluation, Real Benchmark, Fairness &amp; Drift</h1>
+    <p>
+      Optuna-tuned XGBoost with auto-selected calibration, exact TreeSHAP verification,
+      conformal uncertainty bands, UCI German Credit real-dataset validation, fairness audit,
+      and live PSI/KS drift monitoring.
+    </p>
+  </div>
+</section>
+
+<!-- Primary Metrics Strip -->
+<section class="grid-6" style="margin-bottom:20px;">
+  <div class="kpi"><div class="kpi-label">Test ROC-AUC</div><div class="kpi-value">{{ "%.4f"|format(metrics.primary_metrics.roc_auc) }}</div><div class="kpi-note">Optuna XGBoost</div></div>
+  <div class="kpi"><div class="kpi-label">Test PR-AUC</div><div class="kpi-value">{{ "%.4f"|format(metrics.primary_metrics.pr_auc) }}</div><div class="kpi-note">Avg Precision</div></div>
+  <div class="kpi"><div class="kpi-label">Brier / ECE</div><div class="kpi-value sm">{{ "%.4f"|format(metrics.primary_metrics.brier) }} / {{ "%.4f"|format(metrics.primary_metrics.ece) }}</div><div class="kpi-note">Calibrator: {{ metadata.calibration.type|upper }}</div></div>
+  <div class="kpi"><div class="kpi-label">EMI Reg R²</div><div class="kpi-value">{{ "%.4f"|format(metrics.emi_regressor.r2) }}</div><div class="kpi-note">MAE {{ metrics.emi_regressor.mae|inr }}</div></div>
+  <div class="kpi"><div class="kpi-label">90% Conformal Cov.</div><div class="kpi-value approved">{{ metrics.emi_regressor.conformal_coverage_pct }}%</div><div class="kpi-note">± {{ metrics.emi_regressor.conformal_q90|inr }}</div></div>
+  <div class="kpi"><div class="kpi-label">SHAP Parity Diff</div><div class="kpi-value approved">{{ metadata.shap_verification.max_abs_diff }}</div><div class="kpi-note">vs TreeExplainer</div></div>
+</section>
+
+<!-- Model Comparison Table (INR Synthetic w/ Nonlinear Interactions) -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Primary Benchmark (INR-Calibrated Dataset, N = {{ metadata.dataset_rows }})</h2>
+      <p class="card-subtitle">{{ metadata.dataset_source }} &bull; Split {{ metadata.train_rows }}/{{ metadata.calibration_rows }}/{{ metadata.test_rows }} &bull; Optuna trials: {{ metadata.optuna_trials }}</p>
+    </div>
+    <span class="pill pill-blue">Auto-Selected: {{ metadata.calibration.type|upper }}</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Model</th><th class="num">5-Fold CV AUC</th><th class="num">Test AUC</th><th class="num">PR-AUC</th><th class="num">Brier</th><th class="num">Log-Loss</th><th class="num">ECE</th><th class="num">F1 @ 40%</th></tr>
+      </thead>
+      <tbody>
+        {% for row in metrics.model_comparison %}
+          <tr class="{% if row.selected %}selected-row{% endif %}">
+            <td>{{ row.model }}{% if row.selected %} <span class="pill pill-blue">Production</span>{% endif %}</td>
+            <td class="num">{{ "%.4f"|format(row.cv_roc_auc_mean) }} &plusmn; {{ "%.4f"|format(row.cv_roc_auc_std) }}</td>
+            <td class="num">{{ "%.4f"|format(row.roc_auc) }}</td>
+            <td class="num">{{ "%.4f"|format(row.pr_auc) }}</td>
+            <td class="num">{{ "%.4f"|format(row.brier) }}</td>
+            <td class="num">{{ "%.4f"|format(row.log_loss) }}</td>
+            <td class="num">{{ "%.4f"|format(row.ece) }}</td>
+            <td class="num">{{ "%.4f"|format(row.f1) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Real Public Dataset Benchmark: UCI German Credit -->
+{% if metrics.real_benchmark %}
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">{{ metrics.real_benchmark.dataset }}</h2>
+      <p class="card-subtitle">{{ metrics.real_benchmark.citation }} &bull; {{ metrics.real_benchmark.rows }} rows, {{ metrics.real_benchmark.features_after_encoding }} encoded features, {{ metrics.real_benchmark.default_rate_pct }}% bad-credit rate ({{ metrics.real_benchmark.cv_folds }}-fold stratified CV).</p>
+    </div>
+    <span class="pill pill-approved">Real Data Validation</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Model Family</th><th class="num">5-Fold CV ROC-AUC</th><th class="num">CV Brier</th><th class="num">CV F1 @ 40%</th></tr></thead>
+      <tbody>
+        {% for r in metrics.real_benchmark.results %}
+          <tr class="{% if r.model == 'XGBoost' %}selected-row{% endif %}">
+            <td>{{ r.model }}</td>
+            <td class="num">{{ "%.4f"|format(r.cv_roc_auc_mean) }} &plusmn; {{ "%.4f"|format(r.cv_roc_auc_std) }}</td>
+            <td class="num">{{ "%.4f"|format(r.cv_brier) }}</td>
+            <td class="num">{{ "%.4f"|format(r.cv_f1_at_40) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- Curves -->
+<div class="grid-3">
+  <section class="card"><h2 class="card-title">ROC Curve</h2><p class="card-subtitle">AUC = {{ "%.4f"|format(metrics.primary_metrics.roc_auc) }}</p><div id="roc_chart"></div></section>
+  <section class="card"><h2 class="card-title">Precision–Recall Curve</h2><p class="card-subtitle">PR-AUC = {{ "%.4f"|format(metrics.primary_metrics.pr_auc) }}</p><div id="pr_chart"></div></section>
+  <section class="card"><h2 class="card-title">Calibration Reliability</h2><p class="card-subtitle">Isotonic ECE: {{ "%.4f"|format(metrics.calibration_comparison.isotonic.ece) }}</p><div id="cal_chart"></div></section>
+</div>
+
+<!-- Global SHAP + Confusion Matrices + EMI Scatter -->
+<div class="grid-2">
+  <section class="card">
+    <h2 class="card-title" style="margin-bottom:10px;">Global TreeSHAP Importance (Top 15)</h2>
+    <div class="imp-list">
+      {% for f in metrics.global_shap_importance %}
+        <div class="imp-row">
+          <span style="font-weight:600;">{{ f.label }}</span>
+          <div class="imp-track"><div class="imp-fill" style="width:{{ f.relative_pct }}%;"></div></div>
+          <span style="text-align:right; font-family:ui-monospace,monospace; font-size:12px;">{{ "%.3f"|format(f.mean_abs_shap) }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+  <div>
+    <section class="card">
+      <h2 class="card-title" style="margin-bottom:10px;">Confusion Matrices (40% Review / 60% Reject)</h2>
+      <div class="grid-2">
+        <div>
+          <div style="font-size:12px; font-weight:700; margin-bottom:6px;">PD ≥ 40%</div>
+          <div class="cm-grid"><div></div><div class="cm-hdr">Pred 0</div><div class="cm-hdr">Pred 1</div>
+            <div class="cm-hdr">Act 0</div><div class="cm-cell cm-good">{{ metrics.confusion_matrix_medium[0][0] }}<span>TN</span></div><div class="cm-cell cm-warn">{{ metrics.confusion_matrix_medium[0][1] }}<span>FP</span></div>
+            <div class="cm-hdr">Act 1</div><div class="cm-cell cm-warn">{{ metrics.confusion_matrix_medium[1][0] }}<span>FN</span></div><div class="cm-cell cm-good">{{ metrics.confusion_matrix_medium[1][1] }}<span>TP</span></div>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:12px; font-weight:700; margin-bottom:6px;">PD ≥ 60%</div>
+          <div class="cm-grid"><div></div><div class="cm-hdr">Pred 0</div><div class="cm-hdr">Pred 1</div>
+            <div class="cm-hdr">Act 0</div><div class="cm-cell cm-good">{{ metrics.confusion_matrix_reject[0][0] }}<span>TN</span></div><div class="cm-cell cm-warn">{{ metrics.confusion_matrix_reject[0][1] }}<span>FP</span></div>
+            <div class="cm-hdr">Act 1</div><div class="cm-cell cm-warn">{{ metrics.confusion_matrix_reject[1][0] }}<span>FN</span></div><div class="cm-cell cm-good">{{ metrics.confusion_matrix_reject[1][1] }}<span>TP</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <h2 class="card-title">Leak-Free Affordable-EMI Regressor</h2>
+      <p class="card-subtitle">R² {{ "%.4f"|format(metrics.emi_regressor.r2) }} · MAE {{ metrics.emi_regressor.mae|inr }} · 90% Conformal ± {{ metrics.emi_regressor.conformal_q90|inr }}</p>
+      <div id="emi_scatter"></div>
+    </section>
+  </div>
+</div>
+
+<!-- SHAP Dependence Plots (Top 6 Features) -->
+{% if metrics.shap_dependence %}
+<section class="card">
+  <h2 class="card-title" style="margin-bottom:4px;">SHAP Dependence Plots (Top 6 Drivers)</h2>
+  <p class="card-subtitle" style="margin-bottom:14px;">Nonlinear relationship between each feature value and its exact TreeSHAP log-odds contribution.</p>
+  <div class="grid-3">
+    {% for dep in metrics.shap_dependence %}
+      <div class="kpi"><div class="kpi-label">{{ dep.label }}</div><div id="dep_{{ loop.index }}"></div></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Fairness & Responsible AI Audit -->
+{% if metrics.fairness %}
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Fairness &amp; Responsible AI Subgroup Audit</h2>
+      <p class="card-subtitle">{{ metrics.fairness.protected_attributes_note }}</p>
+    </div>
+  </div>
+  {% for a in metrics.fairness.audits %}
+    <div style="margin-bottom:16px;">
+      <div style="display:flex; gap:10px; align-items:center; margin-bottom:6px;">
+        <strong>{{ a.attribute|replace('_', ' ')|title }}</strong>
+        <span class="pill {% if a.status == 'pass' %}pill-approved{% else %}pill-review{% endif %}">DIR = {{ a.disparate_impact_ratio }}</span>
+        <span style="font-size:12px; color:var(--text-subtle);">TPR gap: {{ a.tpr_gap }} · FPR gap: {{ a.fpr_gap }}</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Subgroup</th><th class="num">Count</th><th class="num">Default Rate</th><th class="num">Approval Rate</th><th class="num">TPR</th><th class="num">FPR</th><th class="num">Brier</th></tr></thead>
+          <tbody>
+            {% for g in a.groups %}
+              <tr><td>{{ g.group }}</td><td class="num">{{ g.count }}</td><td class="num">{{ g.default_rate_pct }}%</td><td class="num">{{ g.approval_rate_pct }}%</td><td class="num">{{ "%.3f"|format(g.tpr) }}</td><td class="num">{{ "%.3f"|format(g.fpr) }}</td><td class="num">{{ "%.4f"|format(g.brier) }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<!-- Live Data Drift Monitor (PSI / KS) -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Live Data Drift Monitor (PSI &amp; KS Statistic)</h2>
+      <p class="card-subtitle">Compares live database applications against training-data quantile distributions (PSI &lt; 0.10 stable, 0.10–0.25 watch, ≥ 0.25 drift).</p>
+    </div>
+    <span class="pill {% if drift.status == 'stable' %}pill-approved{% elif drift.status == 'warning' %}pill-review{% elif drift.status == 'drift' %}pill-rejected{% else %}pill-neutral{% endif %}">{{ drift.status|upper }}</span>
+  </div>
+  {% if drift.status == 'insufficient_data' %}
+    <div class="alert alert-info" style="margin-bottom:0;">{{ drift.message }}</div>
+  {% else %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Feature</th><th class="num">Train Mean</th><th class="num">Live Mean</th><th class="num">PSI</th><th class="num">KS Stat</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for r in drift.features %}
+            <tr>
+              <td>{{ r.label }}</td><td class="num">{{ r.train_mean }}</td><td class="num">{{ r.live_mean }}</td>
+              <td class="num">{{ "%.4f"|format(r.psi) }}</td><td class="num">{{ "%.4f"|format(r.ks) }}</td>
+              <td><span class="pill {% if r.status == 'stable' %}pill-approved{% elif r.status == 'warning' %}pill-review{% else %}pill-rejected{% endif %}">{{ r.status }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce() }}">
+const METRICS = {{ metrics | tojson }};
+function renderInsightCharts() {
+  renderLineChart("roc_chart", [{ name: "XGBoost", color: "#2563eb", points: METRICS.roc_curve, width: 2.5 }], { xLabel: "FPR", yLabel: "TPR", diagonal: true });
+  renderLineChart("pr_chart", [{ name: "XGBoost", color: "#059669", points: METRICS.pr_curve, width: 2.5 }], { xLabel: "Recall", yLabel: "Precision", horizontalRef: METRICS.metadata.default_rate_pct / 100.0 });
+  renderLineChart("cal_chart", [
+    { name: "Raw", color: "#94a3b8", dashed: true, dots: true, width: 2, points: METRICS.calibration_comparison.curve_raw.map((p) => ({ x: p.mean_pred, y: p.frac_pos })) },
+    { name: "Platt", color: "#2563eb", dots: true, width: 2.5, points: METRICS.calibration_comparison.curve_platt.map((p) => ({ x: p.mean_pred, y: p.frac_pos })) },
+  ], { xLabel: "Predicted PD", yLabel: "Observed Rate", diagonal: true });
+  renderScatterChart("emi_scatter", METRICS.emi_regressor.scatter);
+  if (METRICS.shap_dependence) {
+    METRICS.shap_dependence.forEach((d, idx) => renderDependencePlot(`dep_${idx + 1}`, d.points, d.label));
+  }
+}
+document.addEventListener("DOMContentLoaded", renderInsightCharts);
+window.addEventListener("credilens:theme-change", renderInsightCharts);
+</script>
+{% endblock %}

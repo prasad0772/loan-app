@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Decision History — CrediLens{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1 data-i18n="history_title">Underwriting Decision Audit Log</h1>
+    <p>Persistent archive storing every evaluated application, conformal PD band, Expected Loss, officer review status, and frozen TreeSHAP report.</p>
+  </div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <button type="button" class="btn btn-secondary btn-sm" id="compare_selected_btn" onclick="compareSelected()">Compare Selected (0)</button>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('underwriting.history_export_csv') }}">Export CSV</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('underwriting.home') }}">+ New Evaluation</a>
+  </div>
+</section>
+
+{% if stats.ephemeral %}
+  <div class="alert alert-warning">
+    Running on ephemeral serverless storage (<code>/tmp</code>). Set <code>DATABASE_URL</code> to PostgreSQL for durable cloud persistence.
+  </div>
+{% endif %}
+
+<section class="grid-6" style="margin-bottom:20px;">
+  <div class="kpi"><div class="kpi-label">Total Logged</div><div class="kpi-value">{{ stats.total }}</div></div>
+  <div class="kpi"><div class="kpi-label">Approved</div><div class="kpi-value approved">{{ stats.approved }}</div></div>
+  <div class="kpi"><div class="kpi-label">Manual Review</div><div class="kpi-value review">{{ stats.review }}</div></div>
+  <div class="kpi"><div class="kpi-label">Rejected</div><div class="kpi-value rejected">{{ stats.rejected }}</div></div>
+  <div class="kpi"><div class="kpi-label">Avg Default PD</div><div class="kpi-value">{{ stats.avg_risk_pct }}%</div></div>
+  <div class="kpi"><div class="kpi-label">Recommended Vol.</div><div class="kpi-value sm">{{ stats.total_recommended|inr }}</div></div>
+</section>
+
+<section class="card">
+  <form method="get" action="{{ url_for('underwriting.history_page') }}" class="filter-bar">
+    <div class="field">
+      <label for="q">Search ID / PAN / Purpose</label>
+      <input id="q" name="q" type="text" value="{{ query }}" placeholder="e.g. CL- or ABCDE1234F">
+    </div>
+    <div class="field">
+      <label for="decision">Decision</label>
+      <select id="decision" name="decision">
+        <option value="">All Decisions</option>
+        {% for d in decisions %}<option value="{{ d }}" {% if decision_filter == d %}selected{% endif %}>{{ d }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="risk">Risk Tier</label>
+      <select id="risk" name="risk">
+        <option value="">All Tiers</option>
+        {% for r in risk_tiers %}<option value="{{ r }}" {% if risk_filter == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary" style="height:40px;">Filter</button>
+    <a class="btn btn-secondary" style="height:40px;" href="{{ url_for('underwriting.history_page') }}">Reset</a>
+  </form>
+
+  {% if records %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Sel</th><th>Decision ID</th><th>PAN</th><th>Decision</th><th>Status</th>
+            <th class="num">PD %</th><th class="num">Recommended</th><th class="num">APR</th><th class="num">EL</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in records %}
+            <tr>
+              <td><input type="checkbox" class="cmp-check" value="{{ r.id }}" onchange="updateCompareBtn()"></td>
+              <td><a href="{{ url_for('underwriting.history_detail', record_id=r.id) }}"><strong>{{ r.id }}</strong></a></td>
+              <td>{{ r.pan or '—' }}</td>
+              <td><span class="pill pill-{{ r.decision_tone }}">{{ r.decision }}</span></td>
+              <td><span class="pill pill-neutral">{{ r.workflow_status }}</span></td>
+              <td class="num">{{ "%.1f"|format(r.risk_pct) }}%</td>
+              <td class="num">{{ r.recommended_loan|inr }}</td>
+              <td class="num">{{ "%.2f"|format(r.offered_apr_pct or 0) }}%</td>
+              <td class="num">{{ r.expected_loss|inr }}</td>
+              <td style="display:flex; gap:6px;">
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('underwriting.download_pdf', record_id=r.id) }}">PDF</a>
+                <form method="post" action="{{ url_for('underwriting.history_delete', record_id=r.id) }}" onsubmit="return confirm('Delete {{ r.id }}?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-danger">Del</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div style="text-align:center; padding:28px; color:var(--text-subtle);">
+      No records found. <a href="{{ url_for('underwriting.home') }}">Evaluate an application →</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce() }}">
+function updateCompareBtn() {
+  const checked = document.querySelectorAll(".cmp-check:checked").length;
+  document.getElementById("compare_selected_btn").textContent = `Compare Selected (${checked})`;
+}
+function compareSelected() {
+  const ids = Array.from(document.querySelectorAll(".cmp-check:checked")).slice(0, 3).map((e) => e.value);
+  if (ids.length < 2) { showToast("Select 2 or 3 applications to compare.", "info"); return; }
+  window.location.href = `/compare?ids=${encodeURIComponent(ids.join(","))}`;
+}
+</script>
+{% endblock %}

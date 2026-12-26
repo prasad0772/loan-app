@@ -1,0 +1,1534 @@
+{
+  "metadata": {
+    "model_version": "2.0.0",
+    "trained_at": "2026-12-26 06:33:11 UTC",
+    "dataset_source": "Synthetic INR-calibrated retail credit dataset (seed=42)",
+    "dataset_rows": 25000,
+    "train_rows": 17500,
+    "calibration_rows": 3750,
+    "test_rows": 3750,
+    "default_rate_pct": 19.51,
+    "xgboost_version": "3.2.0",
+    "serialization_format": "UBJSON (.ubj) \u2014 pickle-free",
+    "best_iteration": 311,
+    "default_features": [
+      "loan_amnt",
+      "installment",
+      "annual_inc",
+      "monthly_debt",
+      "emp_length",
+      "savings",
+      "collateral",
+      "delinq_2yrs",
+      "pub_rec",
+      "revol_util",
+      "total_acc",
+      "existing_loan_remaining",
+      "existing_loan_emi",
+      "existing_loan_tenure",
+      "home_ownership_RENT",
+      "home_ownership_OWN",
+      "home_ownership_MORTGAGE",
+      "home_ownership_OTHER",
+      "purpose_debt_consolidation",
+      "purpose_home_improvement",
+      "purpose_education",
+      "purpose_medical",
+      "purpose_business",
+      "purpose_personal",
+      "purpose_vehicle",
+      "purpose_other",
+      "monthly_income",
+      "total_monthly_obligations",
+      "dti_ratio",
+      "current_emi_ratio",
+      "foir_ratio",
+      "loan_to_income",
+      "total_debt_to_income",
+      "savings_to_loan",
+      "savings_months",
+      "disposable_income",
+      "derogatory_score",
+      "has_existing_loan",
+      "existing_loan_burden",
+      "emi_to_loan_ratio"
+    ],
+    "emi_features": [
+      "annual_inc",
+      "monthly_debt",
+      "emp_length",
+      "savings",
+      "collateral",
+      "delinq_2yrs",
+      "pub_rec",
+      "revol_util",
+      "total_acc",
+      "existing_loan_remaining",
+      "existing_loan_emi",
+      "existing_loan_tenure",
+      "home_ownership_RENT",
+      "home_ownership_OWN",
+      "home_ownership_MORTGAGE",
+      "home_ownership_OTHER",
+      "purpose_debt_consolidation",
+      "purpose_home_improvement",
+      "purpose_education",
+      "purpose_medical",
+      "purpose_business",
+      "purpose_personal",
+      "purpose_vehicle",
+      "purpose_other",
+      "monthly_income",
+      "total_monthly_obligations",
+      "dti_ratio",
+      "derogatory_score",
+      "has_existing_loan",
+      "existing_loan_burden",
+      "remaining_work_years"
+    ],
+    "platt_calibration": {
+      "coef": 0.962872,
+      "intercept": -0.025386
+    },
+    "shap_verification": {
+      "method": "XGBoost native pred_contribs=True cross-checked against shap.TreeExplainer",
+      "samples_checked": 200,
+      "max_abs_diff": 0.0
+    },
+    "policy_thresholds": {
+      "low_max": 0.2,
+      "medium_max": 0.4,
+      "reject_min": 0.6,
+      "safe_foir": 0.5
+    }
+  },
+  "model_comparison": [
+    {
+      "model": "Logistic Regression",
+      "cv_roc_auc_mean": 0.8501,
+      "cv_roc_auc_std": 0.0082,
+      "selected": false,
+      "roc_auc": 0.8595,
+      "pr_auc": 0.6875,
+      "brier": 0.1005,
+      "log_loss": 0.3321,
+      "ece": 0.0165,
+      "accuracy": 0.8568,
+      "precision": 0.6617,
+      "recall": 0.5431,
+      "f1": 0.5965
+    },
+    {
+      "model": "Random Forest",
+      "cv_roc_auc_mean": 0.8414,
+      "cv_roc_auc_std": 0.01,
+      "selected": false,
+      "roc_auc": 0.8481,
+      "pr_auc": 0.6613,
+      "brier": 0.1053,
+      "log_loss": 0.3458,
+      "ece": 0.0169,
+      "accuracy": 0.852,
+      "precision": 0.6606,
+      "recall": 0.4952,
+      "f1": 0.5661
+    },
+    {
+      "model": "HistGradientBoosting",
+      "cv_roc_auc_mean": 0.8484,
+      "cv_roc_auc_std": 0.0076,
+      "selected": false,
+      "roc_auc": 0.8522,
+      "pr_auc": 0.6764,
+      "brier": 0.1024,
+      "log_loss": 0.3382,
+      "ece": 0.0069,
+      "accuracy": 0.8581,
+      "precision": 0.678,
+      "recall": 0.5185,
+      "f1": 0.5876
+    },
+    {
+      "model": "XGBoost (Raw)",
+      "cv_roc_auc_mean": 0.8551,
+      "cv_roc_auc_std": 0.0071,
+      "selected": false,
+      "roc_auc": 0.8557,
+      "pr_auc": 0.6825,
+      "brier": 0.1014,
+      "log_loss": 0.3351,
+      "ece": 0.0106,
+      "accuracy": 0.8563,
+      "precision": 0.6672,
+      "recall": 0.5239,
+      "f1": 0.587
+    },
+    {
+      "model": "XGBoost + Platt Calibration",
+      "cv_roc_auc_mean": 0.8551,
+      "cv_roc_auc_std": 0.0071,
+      "selected": true,
+      "roc_auc": 0.8557,
+      "pr_auc": 0.6825,
+      "brier": 0.1014,
+      "log_loss": 0.3355,
+      "ece": 0.0122,
+      "accuracy": 0.8571,
+      "precision": 0.6714,
+      "recall": 0.5226,
+      "f1": 0.5877
+    }
+  ],
+  "primary_metrics": {
+    "roc_auc": 0.8557,
+    "pr_auc": 0.6825,
+    "brier": 0.1014,
+    "log_loss": 0.3355,
+    "ece": 0.0122,
+    "accuracy": 0.8571,
+    "precision": 0.6714,
+    "recall": 0.5226,
+    "f1": 0.5877
+  },
+  "calibration_comparison": {
+    "raw": {
+      "brier": 0.1014,
+      "log_loss": 0.3351,
+      "ece": 0.0106
+    },
+    "platt": {
+      "brier": 0.1014,
+      "log_loss": 0.3355,
+      "ece": 0.0122
+    },
+    "isotonic": {
+      "brier": 0.102,
+      "log_loss": 0.3364,
+      "ece": 0.0096
+    },
+    "curve_raw": [
+      {
+        "bin_mid": 0.05,
+        "mean_pred": 0.0496,
+        "frac_pos": 0.0472,
+        "count": 1970
+      },
+      {
+        "bin_mid": 0.15,
+        "mean_pred": 0.1423,
+        "frac_pos": 0.1477,
+        "count": 704
+      },
+      {
+        "bin_mid": 0.25,
+        "mean_pred": 0.2469,
+        "frac_pos": 0.2425,
+        "count": 301
+      },
+      {
+        "bin_mid": 0.35,
+        "mean_pred": 0.3465,
+        "frac_pos": 0.3881,
+        "count": 201
+      },
+      {
+        "bin_mid": 0.45,
+        "mean_pred": 0.4458,
+        "frac_pos": 0.3841,
+        "count": 138
+      },
+      {
+        "bin_mid": 0.55,
+        "mean_pred": 0.5512,
+        "frac_pos": 0.5351,
+        "count": 114
+      },
+      {
+        "bin_mid": 0.65,
+        "mean_pred": 0.6429,
+        "frac_pos": 0.6667,
+        "count": 81
+      },
+      {
+        "bin_mid": 0.75,
+        "mean_pred": 0.7494,
+        "frac_pos": 0.8182,
+        "count": 66
+      },
+      {
+        "bin_mid": 0.85,
+        "mean_pred": 0.8541,
+        "frac_pos": 0.8587,
+        "count": 92
+      },
+      {
+        "bin_mid": 0.95,
+        "mean_pred": 0.9369,
+        "frac_pos": 0.988,
+        "count": 83
+      }
+    ],
+    "curve_platt": [
+      {
+        "bin_mid": 0.05,
+        "mean_pred": 0.0521,
+        "frac_pos": 0.0449,
+        "count": 1916
+      },
+      {
+        "bin_mid": 0.15,
+        "mean_pred": 0.143,
+        "frac_pos": 0.144,
+        "count": 743
+      },
+      {
+        "bin_mid": 0.25,
+        "mean_pred": 0.247,
+        "frac_pos": 0.2396,
+        "count": 313
+      },
+      {
+        "bin_mid": 0.35,
+        "mean_pred": 0.3467,
+        "frac_pos": 0.3876,
+        "count": 209
+      },
+      {
+        "bin_mid": 0.45,
+        "mean_pred": 0.4439,
+        "frac_pos": 0.3926,
+        "count": 135
+      },
+      {
+        "bin_mid": 0.55,
+        "mean_pred": 0.5486,
+        "frac_pos": 0.5772,
+        "count": 123
+      },
+      {
+        "bin_mid": 0.65,
+        "mean_pred": 0.6439,
+        "frac_pos": 0.6456,
+        "count": 79
+      },
+      {
+        "bin_mid": 0.75,
+        "mean_pred": 0.7509,
+        "frac_pos": 0.803,
+        "count": 66
+      },
+      {
+        "bin_mid": 0.85,
+        "mean_pred": 0.852,
+        "frac_pos": 0.8791,
+        "count": 91
+      },
+      {
+        "bin_mid": 0.95,
+        "mean_pred": 0.9328,
+        "frac_pos": 0.9867,
+        "count": 75
+      }
+    ]
+  },
+  "roc_curve": [
+    {
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "x": 0.0017,
+      "y": 0.1491
+    },
+    {
+      "x": 0.004,
+      "y": 0.2052
+    },
+    {
+      "x": 0.0063,
+      "y": 0.2449
+    },
+    {
+      "x": 0.0083,
+      "y": 0.2914
+    },
+    {
+      "x": 0.0119,
+      "y": 0.316
+    },
+    {
+      "x": 0.0159,
+      "y": 0.3393
+    },
+    {
+      "x": 0.0192,
+      "y": 0.3748
+    },
+    {
+      "x": 0.0219,
+      "y": 0.3899
+    },
+    {
+      "x": 0.0268,
+      "y": 0.4022
+    },
+    {
+      "x": 0.0291,
+      "y": 0.4131
+    },
+    {
+      "x": 0.0325,
+      "y": 0.4432
+    },
+    {
+      "x": 0.0358,
+      "y": 0.4555
+    },
+    {
+      "x": 0.0404,
+      "y": 0.4679
+    },
+    {
+      "x": 0.0444,
+      "y": 0.4815
+    },
+    {
+      "x": 0.0507,
+      "y": 0.4925
+    },
+    {
+      "x": 0.055,
+      "y": 0.5075
+    },
+    {
+      "x": 0.0596,
+      "y": 0.5185
+    },
+    {
+      "x": 0.0656,
+      "y": 0.5376
+    },
+    {
+      "x": 0.0692,
+      "y": 0.5472
+    },
+    {
+      "x": 0.0749,
+      "y": 0.5581
+    },
+    {
+      "x": 0.0795,
+      "y": 0.5705
+    },
+    {
+      "x": 0.0831,
+      "y": 0.5814
+    },
+    {
+      "x": 0.0858,
+      "y": 0.5978
+    },
+    {
+      "x": 0.0921,
+      "y": 0.6101
+    },
+    {
+      "x": 0.0987,
+      "y": 0.6197
+    },
+    {
+      "x": 0.1047,
+      "y": 0.6334
+    },
+    {
+      "x": 0.111,
+      "y": 0.6457
+    },
+    {
+      "x": 0.1173,
+      "y": 0.6553
+    },
+    {
+      "x": 0.1282,
+      "y": 0.6676
+    },
+    {
+      "x": 0.1378,
+      "y": 0.684
+    },
+    {
+      "x": 0.1447,
+      "y": 0.6936
+    },
+    {
+      "x": 0.1497,
+      "y": 0.7031
+    },
+    {
+      "x": 0.1593,
+      "y": 0.7114
+    },
+    {
+      "x": 0.1643,
+      "y": 0.7209
+    },
+    {
+      "x": 0.1749,
+      "y": 0.7305
+    },
+    {
+      "x": 0.1895,
+      "y": 0.7415
+    },
+    {
+      "x": 0.1977,
+      "y": 0.7483
+    },
+    {
+      "x": 0.2011,
+      "y": 0.762
+    },
+    {
+      "x": 0.2163,
+      "y": 0.7729
+    },
+    {
+      "x": 0.2252,
+      "y": 0.788
+    },
+    {
+      "x": 0.2362,
+      "y": 0.7975
+    },
+    {
+      "x": 0.2471,
+      "y": 0.8098
+    },
+    {
+      "x": 0.264,
+      "y": 0.8167
+    },
+    {
+      "x": 0.2789,
+      "y": 0.8276
+    },
+    {
+      "x": 0.2878,
+      "y": 0.8372
+    },
+    {
+      "x": 0.3047,
+      "y": 0.8468
+    },
+    {
+      "x": 0.3266,
+      "y": 0.8564
+    },
+    {
+      "x": 0.3461,
+      "y": 0.8646
+    },
+    {
+      "x": 0.3766,
+      "y": 0.8714
+    },
+    {
+      "x": 0.3919,
+      "y": 0.8796
+    },
+    {
+      "x": 0.4124,
+      "y": 0.8892
+    },
+    {
+      "x": 0.4501,
+      "y": 0.8974
+    },
+    {
+      "x": 0.4965,
+      "y": 0.9097
+    },
+    {
+      "x": 0.5379,
+      "y": 0.9179
+    },
+    {
+      "x": 0.5687,
+      "y": 0.9248
+    },
+    {
+      "x": 0.5985,
+      "y": 0.9343
+    },
+    {
+      "x": 0.633,
+      "y": 0.9425
+    },
+    {
+      "x": 0.6568,
+      "y": 0.9508
+    },
+    {
+      "x": 0.6916,
+      "y": 0.959
+    },
+    {
+      "x": 0.7274,
+      "y": 0.9672
+    },
+    {
+      "x": 0.7599,
+      "y": 0.974
+    },
+    {
+      "x": 0.8513,
+      "y": 0.9822
+    },
+    {
+      "x": 0.8708,
+      "y": 0.9918
+    },
+    {
+      "x": 1.0,
+      "y": 1.0
+    }
+  ],
+  "pr_curve": [
+    {
+      "x": 1.0,
+      "y": 0.1949
+    },
+    {
+      "x": 1.0,
+      "y": 0.198
+    },
+    {
+      "x": 1.0,
+      "y": 0.2012
+    },
+    {
+      "x": 0.9973,
+      "y": 0.2039
+    },
+    {
+      "x": 0.9973,
+      "y": 0.2073
+    },
+    {
+      "x": 0.9959,
+      "y": 0.2105
+    },
+    {
+      "x": 0.9932,
+      "y": 0.2136
+    },
+    {
+      "x": 0.9877,
+      "y": 0.2162
+    },
+    {
+      "x": 0.9822,
+      "y": 0.2188
+    },
+    {
+      "x": 0.9781,
+      "y": 0.2218
+    },
+    {
+      "x": 0.9781,
+      "y": 0.2259
+    },
+    {
+      "x": 0.9754,
+      "y": 0.2296
+    },
+    {
+      "x": 0.9754,
+      "y": 0.234
+    },
+    {
+      "x": 0.974,
+      "y": 0.2382
+    },
+    {
+      "x": 0.9685,
+      "y": 0.2416
+    },
+    {
+      "x": 0.9644,
+      "y": 0.2455
+    },
+    {
+      "x": 0.9603,
+      "y": 0.2496
+    },
+    {
+      "x": 0.9562,
+      "y": 0.2538
+    },
+    {
+      "x": 0.9508,
+      "y": 0.2578
+    },
+    {
+      "x": 0.9466,
+      "y": 0.2624
+    },
+    {
+      "x": 0.9412,
+      "y": 0.2668
+    },
+    {
+      "x": 0.9398,
+      "y": 0.2726
+    },
+    {
+      "x": 0.933,
+      "y": 0.2771
+    },
+    {
+      "x": 0.9275,
+      "y": 0.2821
+    },
+    {
+      "x": 0.922,
+      "y": 0.2875
+    },
+    {
+      "x": 0.9166,
+      "y": 0.2931
+    },
+    {
+      "x": 0.9152,
+      "y": 0.3004
+    },
+    {
+      "x": 0.9111,
+      "y": 0.3072
+    },
+    {
+      "x": 0.9056,
+      "y": 0.3137
+    },
+    {
+      "x": 0.9001,
+      "y": 0.3208
+    },
+    {
+      "x": 0.8947,
+      "y": 0.3281
+    },
+    {
+      "x": 0.8933,
+      "y": 0.3376
+    },
+    {
+      "x": 0.8878,
+      "y": 0.3461
+    },
+    {
+      "x": 0.8782,
+      "y": 0.3533
+    },
+    {
+      "x": 0.8714,
+      "y": 0.3623
+    },
+    {
+      "x": 0.8659,
+      "y": 0.3724
+    },
+    {
+      "x": 0.8564,
+      "y": 0.3815
+    },
+    {
+      "x": 0.8509,
+      "y": 0.3929
+    },
+    {
+      "x": 0.8427,
+      "y": 0.4042
+    },
+    {
+      "x": 0.8331,
+      "y": 0.4157
+    },
+    {
+      "x": 0.8235,
+      "y": 0.4279
+    },
+    {
+      "x": 0.8112,
+      "y": 0.4399
+    },
+    {
+      "x": 0.7934,
+      "y": 0.4496
+    },
+    {
+      "x": 0.7784,
+      "y": 0.4622
+    },
+    {
+      "x": 0.7661,
+      "y": 0.4778
+    },
+    {
+      "x": 0.7415,
+      "y": 0.4865
+    },
+    {
+      "x": 0.7291,
+      "y": 0.5052
+    },
+    {
+      "x": 0.7114,
+      "y": 0.5216
+    },
+    {
+      "x": 0.6908,
+      "y": 0.5384
+    },
+    {
+      "x": 0.6689,
+      "y": 0.5563
+    },
+    {
+      "x": 0.6498,
+      "y": 0.5786
+    },
+    {
+      "x": 0.6252,
+      "y": 0.5997
+    },
+    {
+      "x": 0.6019,
+      "y": 0.625
+    },
+    {
+      "x": 0.5663,
+      "y": 0.6419
+    },
+    {
+      "x": 0.5308,
+      "y": 0.6621
+    },
+    {
+      "x": 0.5034,
+      "y": 0.697
+    },
+    {
+      "x": 0.4706,
+      "y": 0.7335
+    },
+    {
+      "x": 0.4337,
+      "y": 0.7713
+    },
+    {
+      "x": 0.3912,
+      "y": 0.8125
+    },
+    {
+      "x": 0.3379,
+      "y": 0.843
+    },
+    {
+      "x": 0.2873,
+      "y": 0.8936
+    },
+    {
+      "x": 0.2202,
+      "y": 0.9148
+    },
+    {
+      "x": 0.1546,
+      "y": 0.9576
+    },
+    {
+      "x": 0.0807,
+      "y": 1.0
+    },
+    {
+      "x": 0.0,
+      "y": 1.0
+    }
+  ],
+  "confusion_matrix_medium": [
+    [
+      2832,
+      187
+    ],
+    [
+      349,
+      382
+    ]
+  ],
+  "confusion_matrix_reject": [
+    [
+      2966,
+      53
+    ],
+    [
+      473,
+      258
+    ]
+  ],
+  "threshold_sweep": [
+    {
+      "threshold": 0.1,
+      "flag_rate_pct": 48.9,
+      "approval_rate_pct": 51.1,
+      "precision": 0.3517,
+      "recall": 0.8824,
+      "f1": 0.5029
+    },
+    {
+      "threshold": 0.15,
+      "flag_rate_pct": 36.8,
+      "approval_rate_pct": 63.2,
+      "precision": 0.4319,
+      "recall": 0.8153,
+      "f1": 0.5647
+    },
+    {
+      "threshold": 0.2,
+      "flag_rate_pct": 29.1,
+      "approval_rate_pct": 70.9,
+      "precision": 0.4931,
+      "recall": 0.736,
+      "f1": 0.5906
+    },
+    {
+      "threshold": 0.25,
+      "flag_rate_pct": 24.5,
+      "approval_rate_pct": 75.5,
+      "precision": 0.5453,
+      "recall": 0.684,
+      "f1": 0.6068
+    },
+    {
+      "threshold": 0.3,
+      "flag_rate_pct": 20.7,
+      "approval_rate_pct": 79.3,
+      "precision": 0.5951,
+      "recall": 0.6334,
+      "f1": 0.6137
+    },
+    {
+      "threshold": 0.4,
+      "flag_rate_pct": 15.2,
+      "approval_rate_pct": 84.8,
+      "precision": 0.6714,
+      "recall": 0.5226,
+      "f1": 0.5877
+    },
+    {
+      "threshold": 0.5,
+      "flag_rate_pct": 11.6,
+      "approval_rate_pct": 88.4,
+      "precision": 0.7581,
+      "recall": 0.4501,
+      "f1": 0.5648
+    },
+    {
+      "threshold": 0.6,
+      "flag_rate_pct": 8.3,
+      "approval_rate_pct": 91.7,
+      "precision": 0.8296,
+      "recall": 0.3529,
+      "f1": 0.4952
+    },
+    {
+      "threshold": 0.7,
+      "flag_rate_pct": 6.2,
+      "approval_rate_pct": 93.8,
+      "precision": 0.8922,
+      "recall": 0.2832,
+      "f1": 0.4299
+    }
+  ],
+  "global_shap_importance": [
+    {
+      "feature": "foir_ratio",
+      "label": "Total FOIR (All Obligations / Income)",
+      "mean_abs_shap": 0.6578,
+      "relative_pct": 100.0
+    },
+    {
+      "feature": "savings_months",
+      "label": "Emergency Savings Runway (Months)",
+      "mean_abs_shap": 0.2429,
+      "relative_pct": 36.9
+    },
+    {
+      "feature": "collateral",
+      "label": "Collateral Available",
+      "mean_abs_shap": 0.2276,
+      "relative_pct": 34.6
+    },
+    {
+      "feature": "revol_util",
+      "label": "Credit Utilization (%)",
+      "mean_abs_shap": 0.2062,
+      "relative_pct": 31.3
+    },
+    {
+      "feature": "derogatory_score",
+      "label": "Credit Derogatory Score",
+      "mean_abs_shap": 0.1733,
+      "relative_pct": 26.3
+    },
+    {
+      "feature": "emp_length",
+      "label": "Employment Experience",
+      "mean_abs_shap": 0.1558,
+      "relative_pct": 23.7
+    },
+    {
+      "feature": "total_debt_to_income",
+      "label": "Total Exposure / Annual Income",
+      "mean_abs_shap": 0.131,
+      "relative_pct": 19.9
+    },
+    {
+      "feature": "dti_ratio",
+      "label": "Pre-Loan Debt-to-Income Ratio",
+      "mean_abs_shap": 0.1168,
+      "relative_pct": 17.8
+    },
+    {
+      "feature": "disposable_income",
+      "label": "Post-EMI Disposable Income",
+      "mean_abs_shap": 0.0971,
+      "relative_pct": 14.8
+    },
+    {
+      "feature": "home_ownership_RENT",
+      "label": "Home Status: Rented",
+      "mean_abs_shap": 0.0783,
+      "relative_pct": 11.9
+    },
+    {
+      "feature": "purpose_home_improvement",
+      "label": "Purpose: Home Improvement",
+      "mean_abs_shap": 0.0741,
+      "relative_pct": 11.3
+    },
+    {
+      "feature": "purpose_debt_consolidation",
+      "label": "Purpose: Debt Consolidation",
+      "mean_abs_shap": 0.0687,
+      "relative_pct": 10.5
+    },
+    {
+      "feature": "loan_to_income",
+      "label": "Loan-to-Annual-Income Ratio",
+      "mean_abs_shap": 0.065,
+      "relative_pct": 9.9
+    },
+    {
+      "feature": "emi_to_loan_ratio",
+      "label": "Annualized EMI / Loan Pace",
+      "mean_abs_shap": 0.0625,
+      "relative_pct": 9.5
+    },
+    {
+      "feature": "total_acc",
+      "label": "Total Credit Accounts",
+      "mean_abs_shap": 0.0599,
+      "relative_pct": 9.1
+    }
+  ],
+  "emi_regressor": {
+    "mae": 1294.13,
+    "rmse": 3503.52,
+    "r2": 0.978,
+    "mape_pct": 5.46,
+    "scatter": [
+      {
+        "actual": 14750.0,
+        "predicted": 14287.0
+      },
+      {
+        "actual": 2283.0,
+        "predicted": 2382.0
+      },
+      {
+        "actual": 23234.0,
+        "predicted": 21865.0
+      },
+      {
+        "actual": 9278.0,
+        "predicted": 9013.0
+      },
+      {
+        "actual": 21074.0,
+        "predicted": 21302.0
+      },
+      {
+        "actual": 15986.0,
+        "predicted": 13585.0
+      },
+      {
+        "actual": 10172.0,
+        "predicted": 11402.0
+      },
+      {
+        "actual": 8774.0,
+        "predicted": 8236.0
+      },
+      {
+        "actual": 22284.0,
+        "predicted": 19891.0
+      },
+      {
+        "actual": 17448.0,
+        "predicted": 16263.0
+      },
+      {
+        "actual": 64231.0,
+        "predicted": 62816.0
+      },
+      {
+        "actual": 25047.0,
+        "predicted": 23559.0
+      },
+      {
+        "actual": 57900.0,
+        "predicted": 58198.0
+      },
+      {
+        "actual": 6638.0,
+        "predicted": 6509.0
+      },
+      {
+        "actual": 40193.0,
+        "predicted": 41072.0
+      },
+      {
+        "actual": 107085.0,
+        "predicted": 105838.0
+      },
+      {
+        "actual": 8545.0,
+        "predicted": 7873.0
+      },
+      {
+        "actual": 25716.0,
+        "predicted": 24499.0
+      },
+      {
+        "actual": 21820.0,
+        "predicted": 21230.0
+      },
+      {
+        "actual": 18903.0,
+        "predicted": 20206.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 470.0
+      },
+      {
+        "actual": 12117.0,
+        "predicted": 11975.0
+      },
+      {
+        "actual": 29557.0,
+        "predicted": 29560.0
+      },
+      {
+        "actual": 28781.0,
+        "predicted": 29025.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 494.0
+      },
+      {
+        "actual": 32295.0,
+        "predicted": 30260.0
+      },
+      {
+        "actual": 14858.0,
+        "predicted": 13767.0
+      },
+      {
+        "actual": 32743.0,
+        "predicted": 35564.0
+      },
+      {
+        "actual": 7029.0,
+        "predicted": 7657.0
+      },
+      {
+        "actual": 19705.0,
+        "predicted": 19874.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 487.0
+      },
+      {
+        "actual": 8937.0,
+        "predicted": 8417.0
+      },
+      {
+        "actual": 12568.0,
+        "predicted": 12732.0
+      },
+      {
+        "actual": 3658.0,
+        "predicted": 4297.0
+      },
+      {
+        "actual": 8629.0,
+        "predicted": 8301.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 513.0
+      },
+      {
+        "actual": 15038.0,
+        "predicted": 14524.0
+      },
+      {
+        "actual": 2665.0,
+        "predicted": 2579.0
+      },
+      {
+        "actual": 12027.0,
+        "predicted": 11121.0
+      },
+      {
+        "actual": 5716.0,
+        "predicted": 6116.0
+      },
+      {
+        "actual": 34297.0,
+        "predicted": 30556.0
+      },
+      {
+        "actual": 14109.0,
+        "predicted": 14228.0
+      },
+      {
+        "actual": 8129.0,
+        "predicted": 7484.0
+      },
+      {
+        "actual": 22170.0,
+        "predicted": 21214.0
+      },
+      {
+        "actual": 64820.0,
+        "predicted": 60793.0
+      },
+      {
+        "actual": 10006.0,
+        "predicted": 9697.0
+      },
+      {
+        "actual": 20597.0,
+        "predicted": 21502.0
+      },
+      {
+        "actual": 1362.0,
+        "predicted": 941.0
+      },
+      {
+        "actual": 23143.0,
+        "predicted": 23890.0
+      },
+      {
+        "actual": 19026.0,
+        "predicted": 18425.0
+      },
+      {
+        "actual": 11822.0,
+        "predicted": 13633.0
+      },
+      {
+        "actual": 11910.0,
+        "predicted": 11441.0
+      },
+      {
+        "actual": 7521.0,
+        "predicted": 7409.0
+      },
+      {
+        "actual": 1034.0,
+        "predicted": 878.0
+      },
+      {
+        "actual": 23221.0,
+        "predicted": 24339.0
+      },
+      {
+        "actual": 36080.0,
+        "predicted": 32441.0
+      },
+      {
+        "actual": 57224.0,
+        "predicted": 60358.0
+      },
+      {
+        "actual": 49643.0,
+        "predicted": 50889.0
+      },
+      {
+        "actual": 33988.0,
+        "predicted": 34686.0
+      },
+      {
+        "actual": 10652.0,
+        "predicted": 10734.0
+      },
+      {
+        "actual": 9691.0,
+        "predicted": 9957.0
+      },
+      {
+        "actual": 8013.0,
+        "predicted": 9032.0
+      },
+      {
+        "actual": 15245.0,
+        "predicted": 15255.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 491.0
+      },
+      {
+        "actual": 21019.0,
+        "predicted": 21159.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 513.0
+      },
+      {
+        "actual": 34204.0,
+        "predicted": 40286.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 494.0
+      },
+      {
+        "actual": 15307.0,
+        "predicted": 15949.0
+      },
+      {
+        "actual": 13885.0,
+        "predicted": 14747.0
+      },
+      {
+        "actual": 15902.0,
+        "predicted": 16863.0
+      },
+      {
+        "actual": 13878.0,
+        "predicted": 12172.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 497.0
+      },
+      {
+        "actual": 1924.0,
+        "predicted": 2352.0
+      },
+      {
+        "actual": 31190.0,
+        "predicted": 32462.0
+      },
+      {
+        "actual": 26357.0,
+        "predicted": 28033.0
+      },
+      {
+        "actual": 13687.0,
+        "predicted": 13414.0
+      },
+      {
+        "actual": 29101.0,
+        "predicted": 29820.0
+      },
+      {
+        "actual": 58745.0,
+        "predicted": 52030.0
+      },
+      {
+        "actual": 22306.0,
+        "predicted": 21907.0
+      },
+      {
+        "actual": 19018.0,
+        "predicted": 17529.0
+      },
+      {
+        "actual": 11351.0,
+        "predicted": 11879.0
+      },
+      {
+        "actual": 21285.0,
+        "predicted": 22961.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 502.0
+      },
+      {
+        "actual": 36205.0,
+        "predicted": 38351.0
+      },
+      {
+        "actual": 16140.0,
+        "predicted": 17005.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 465.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 497.0
+      },
+      {
+        "actual": 21219.0,
+        "predicted": 20046.0
+      },
+      {
+        "actual": 28806.0,
+        "predicted": 29047.0
+      },
+      {
+        "actual": 16790.0,
+        "predicted": 16847.0
+      },
+      {
+        "actual": 27193.0,
+        "predicted": 26449.0
+      },
+      {
+        "actual": 2086.0,
+        "predicted": 2058.0
+      },
+      {
+        "actual": 20075.0,
+        "predicted": 19275.0
+      },
+      {
+        "actual": 9765.0,
+        "predicted": 11014.0
+      },
+      {
+        "actual": 21292.0,
+        "predicted": 21181.0
+      },
+      {
+        "actual": 25203.0,
+        "predicted": 21004.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 536.0
+      },
+      {
+        "actual": 43805.0,
+        "predicted": 45538.0
+      },
+      {
+        "actual": 10973.0,
+        "predicted": 10568.0
+      },
+      {
+        "actual": 38180.0,
+        "predicted": 38542.0
+      },
+      {
+        "actual": 54936.0,
+        "predicted": 51197.0
+      },
+      {
+        "actual": 11770.0,
+        "predicted": 12009.0
+      },
+      {
+        "actual": 8229.0,
+        "predicted": 8098.0
+      },
+      {
+        "actual": 3351.0,
+        "predicted": 3122.0
+      },
+      {
+        "actual": 22285.0,
+        "predicted": 21867.0
+      },
+      {
+        "actual": 50621.0,
+        "predicted": 50520.0
+      },
+      {
+        "actual": 6440.0,
+        "predicted": 6298.0
+      },
+      {
+        "actual": 49486.0,
+        "predicted": 45132.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 499.0
+      },
+      {
+        "actual": 115842.0,
+        "predicted": 101267.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 501.0
+      },
+      {
+        "actual": 47160.0,
+        "predicted": 47428.0
+      },
+      {
+        "actual": 25460.0,
+        "predicted": 27036.0
+      },
+      {
+        "actual": 500.0,
+        "predicted": 532.0
+      },
+      {
+        "actual": 33093.0,
+        "predicted": 34785.0
+      },
+      {
+        "actual": 61936.0,
+        "predicted": 58794.0
+      },
+      {
+        "actual": 12681.0,
+        "predicted": 12893.0
+      },
+      {
+        "actual": 6544.0,
+        "predicted": 6728.0
+      },
+      {
+        "actual": 54246.0,
+        "predicted": 53586.0
+      }
+    ],
+    "feature_count": 31,
+    "leak_free_note": "Excludes loan_amnt, installment, and all derived repayment ratios."
+  }
+}

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Portfolio Analytics — CrediLens{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1 data-i18n="portfolio_title">Executive Portfolio Analytics</h1>
+    <p>Live aggregations across evaluated applications: approval funnel, PD distribution, expected credit loss, ticket size by purpose, and officer override rate.</p>
+  </div>
+</section>
+
+<section class="grid-6" style="margin-bottom:20px;">
+  <div class="kpi"><div class="kpi-label">Applications</div><div class="kpi-value">{{ analytics.total }}</div></div>
+  <div class="kpi"><div class="kpi-label">Approved</div><div class="kpi-value approved">{{ analytics.approved }}</div></div>
+  <div class="kpi"><div class="kpi-label">Review / Declined</div><div class="kpi-value review">{{ analytics.review }} / {{ analytics.rejected }}</div></div>
+  <div class="kpi"><div class="kpi-label">Avg PD</div><div class="kpi-value">{{ analytics.avg_pd_pct }}%</div></div>
+  <div class="kpi"><div class="kpi-label">Total EAD</div><div class="kpi-value sm">{{ analytics.total_ead|inr }}</div></div>
+  <div class="kpi"><div class="kpi-label">Total Expected Loss</div><div class="kpi-value sm rejected">{{ analytics.total_expected_loss|inr }}</div></div>
+</section>
+
+{% if analytics.total == 0 %}
+  <section class="card"><p class="card-subtitle">Evaluate a few applications first to populate portfolio charts.</p></section>
+{% else %}
+  <div class="grid-2">
+    <section class="card">
+      <h2 class="card-title" style="margin-bottom:12px;">Approval Funnel</h2>
+      {% for f in analytics.funnel %}
+        <div class="funnel-row">
+          <div class="funnel-meta"><span>{{ f.stage }}</span><strong>{{ f.count }} ({{ f.pct }}%)</strong></div>
+          <div class="funnel-track"><div class="funnel-fill" style="width:{{ f.pct }}%;"></div></div>
+        </div>
+      {% endfor %}
+      <p class="card-subtitle" style="margin-top:12px;">Officer override rate: <strong>{{ analytics.override_rate_pct }}%</strong></p>
+    </section>
+    <section class="card">
+      <h2 class="card-title" style="margin-bottom:8px;">Default PD Distribution Histogram</h2>
+      <div id="pd_hist_chart"></div>
+    </section>
+  </div>
+
+  <div class="grid-2">
+    <section class="card">
+      <h2 class="card-title" style="margin-bottom:8px;">Applications by Risk Tier</h2>
+      <div id="tier_chart"></div>
+    </section>
+    <section class="card">
+      <h2 class="card-title" style="margin-bottom:10px;">Portfolio by Loan Purpose</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Purpose</th><th class="num">Count</th><th class="num">Avg PD</th><th class="num">Avg Ticket</th><th class="num">Total EL</th></tr></thead>
+          <tbody>
+            {% for p in analytics.by_purpose %}
+              <tr><td>{{ p.purpose }}</td><td class="num">{{ p.count }}</td><td class="num">{{ p.avg_pd_pct }}%</td><td class="num">{{ p.avg_ticket|inr }}</td><td class="num">{{ p.total_el|inr }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce() }}">
+const ANALYTICS = {{ analytics | tojson }};
+function renderPortfolioCharts() {
+  if (!ANALYTICS.total) return;
+  renderBarChart("pd_hist_chart", ANALYTICS.pd_histogram.map((b) => ({ label: b.label, value: b.count })), { color: "#3b82f6" });
+  const tierColors = { "Low": "#10b981", "Medium": "#f59e0b", "High": "#f97316", "Very High": "#ef4444" };
+  renderBarChart("tier_chart", ANALYTICS.by_risk_tier.map((t) => ({ label: t.tier, value: t.count, color: tierColors[t.tier] })));
+}
+document.addEventListener("DOMContentLoaded", renderPortfolioCharts);
+window.addEventListener("credilens:theme-change", renderPortfolioCharts);
+</script>
+{% endblock %}

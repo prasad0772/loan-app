@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }} — CrediLens{% endblock %}
+
+{% block content %}
+<section class="card" style="text-align:center; padding:48px 24px;">
+  <div style="font-size:48px; font-weight:800; color:var(--primary);">{{ code }}</div>
+  <h1 style="margin:8px 0; font-size:22px;">Something went wrong</h1>
+  <p style="color:var(--text-muted); margin-bottom:22px;">{{ message }}</p>
+  <a class="btn btn-primary" href="{{ url_for('underwriting.home') }}">Return to Evaluation Form</a>
+</section>
+{% endblock %}

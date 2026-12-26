@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Model Registry & Shadow A/B — CrediLens{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>Model Governance Registry &amp; Shadow A/B Testing</h1>
+    <p>Inspect registered native XGBoost model versions, promote candidates, or run silent shadow scoring alongside production to monitor decision disagreement.</p>
+  </div>
+</section>
+
+<section class="grid-4" style="margin-bottom:20px;">
+  <div class="kpi"><div class="kpi-label">Active Production</div><div class="kpi-value approved">{{ active_version }}</div></div>
+  <div class="kpi"><div class="kpi-label">Shadow Model</div><div class="kpi-value sm">{{ shadow_version or 'Disabled' }}</div></div>
+  <div class="kpi"><div class="kpi-label">Shadow Paired Samples</div><div class="kpi-value">{{ ab_stats.total }}</div></div>
+  <div class="kpi"><div class="kpi-label">Disagreement Rate</div><div class="kpi-value review">{{ ab_stats.disagree_rate_pct }}%</div><div class="kpi-note">Avg |ΔPD|: {{ ab_stats.avg_pd_diff }} pp</div></div>
+</section>
+
+<section class="card">
+  <h2 class="card-title" style="margin-bottom:12px;">Registered Model Versions</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Version</th><th>Status</th><th>Calibrator</th><th>Dataset Source</th><th class="num">Test AUC</th><th class="num">Brier</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for v in versions %}
+          <tr>
+            <td><strong>{{ v.version }}</strong></td>
+            <td>
+              {% if v.status == 'active' %}<span class="pill pill-approved">Active</span>
+              {% elif v.status == 'shadow' %}<span class="pill pill-blue">Shadow</span>
+              {% else %}<span class="pill pill-neutral">Archived</span>{% endif %}
+            </td>
+            <td>{{ v.calibrator_type }}</td>
+            <td style="font-size:12.5px;">{{ v.dataset_source }}</td>
+            <td class="num">{{ "%.4f"|format(v.metrics_json.get('primary_metrics', {}).get('roc_auc', 0)) }}</td>
+            <td class="num">{{ "%.4f"|format(v.metrics_json.get('primary_metrics', {}).get('brier', 0)) }}</td>
+            <td style="display:flex; gap:6px;">
+              {% if v.status != 'active' %}
+                <form method="post" action="{{ url_for('insights.model_action', version=v.version) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="promote">
+                  <button type="submit" class="btn btn-primary btn-sm">Promote</button>
+                </form>
+              {% endif %}
+              {% if v.status == 'archived' %}
+                <form method="post" action="{{ url_for('insights.model_action', version=v.version) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="shadow">
+                  <button type="submit" class="btn btn-secondary btn-sm">Set Shadow</button>
+                </form>
+              {% elif v.status == 'shadow' %}
+                <form method="post" action="{{ url_for('insights.model_action', version=v.version) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="disable_shadow">
+                  <button type="submit" class="btn btn-danger">Disable Shadow</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

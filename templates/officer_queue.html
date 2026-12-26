@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Officer Review Queue — CrediLens{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1 data-i18n="queue_title">Credit Officer Manual Review Queue</h1>
+    <p>Claim, inspect TreeSHAP explanations and Expected Loss, and record justified approvals, conditions, or declines with an immutable audit trail.</p>
+  </div>
+</section>
+
+<div class="actions-bar">
+  <a class="btn {% if status_filter == 'pending' %}btn-primary{% else %}btn-secondary{% endif %} btn-sm" href="{{ url_for('officer.queue', status='pending') }}">Pending ({{ counts.pending }})</a>
+  <a class="btn {% if status_filter == 'in_review' %}btn-primary{% else %}btn-secondary{% endif %} btn-sm" href="{{ url_for('officer.queue', status='in_review') }}">In Review ({{ counts.in_review }})</a>
+  <a class="btn {% if status_filter == 'completed' %}btn-primary{% else %}btn-secondary{% endif %} btn-sm" href="{{ url_for('officer.queue', status='completed') }}">Completed ({{ counts.completed }})</a>
+  <a class="btn {% if status_filter == 'all' %}btn-primary{% else %}btn-secondary{% endif %} btn-sm" href="{{ url_for('officer.queue', status='all') }}">All</a>
+</div>
+
+<section class="card">
+  {% if items %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Decision ID</th><th>PAN</th><th>Status</th><th>Model Decision</th><th>Final Decision</th><th class="num">PD %</th><th class="num">Requested</th><th class="num">EL</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          {% for a in items %}
+            <tr>
+              <td><strong>{{ a.id }}</strong></td>
+              <td>{{ a.pan or '—' }}</td>
+              <td><span class="pill pill-neutral">{{ a.workflow_status }}</span></td>
+              <td>{{ a.decision }}</td>
+              <td><span class="pill pill-{{ a.decision_tone }}">{{ a.final_decision or a.decision }}</span></td>
+              <td class="num">{{ "%.1f"|format(a.risk_pct) }}%</td>
+              <td class="num">{{ a.requested_loan|inr }}</td>
+              <td class="num">{{ (a.expected_loss or 0)|inr }}</td>
+              <td><a class="btn btn-primary btn-sm" href="{{ url_for('underwriting.history_detail', record_id=a.id) }}">Open &amp; Review</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="card-subtitle" style="padding:16px 0;">No applications in this queue view.</p>
+  {% endif %}
+</section>
+{% endblock %}

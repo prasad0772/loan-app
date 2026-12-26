@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}OpenAPI Docs — CrediLens{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>{{ spec.info.title }}</h1>
+    <p>{{ spec.info.description }}</p>
+  </div>
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('api.openapi_json') }}">OpenAPI 3.1 JSON</a>
+</section>
+
+<section class="card">
+  <h2 class="card-title" style="margin-bottom:10px;">Authentication</h2>
+  <p class="card-subtitle">Pass either a session cookie, <code>X-API-Key: cl_live_...</code>{% if api_keys_enabled %} (manage under <a href="{{ url_for('auth.api_keys') }}">API Keys</a>){% endif %}, or <code>Authorization: Bearer &lt;jwt&gt;</code> obtained from <code>POST /api/auth/token</code>.</p>
+</section>
+
+<section class="card">
+  <h2 class="card-title" style="margin-bottom:12px;">Endpoints</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Method</th><th>Path</th><th>Summary</th><th>Auth</th></tr></thead>
+      <tbody>
+        {% for path, ops in spec.paths.items() %}
+          {% for method, info in ops.items() %}
+            <tr>
+              <td><span class="pill {% if method == 'get' %}pill-approved{% else %}pill-blue{% endif %}">{{ method|upper }}</span></td>
+              <td><code>{{ path }}</code></td>
+              <td>{{ info.summary }}</td>
+              <td>{% if info.security %}Required{% else %}Public{% endif %}</td>
+            </tr>
+          {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2 class="card-title" style="margin-bottom:10px;">Quick Health Probe</h2>
+  <button type="button" class="btn btn-primary btn-sm" onclick="probeHealth()">Run GET /api/health</button>
+  <pre class="code-block" id="health_out">Click "Run GET /api/health" to test live API connectivity.</pre>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce() }}">
+function probeHealth() {
+  fetch("/api/health").then((r) => r.json()).then((d) => {
+    document.getElementById("health_out").textContent = JSON.stringify(d, null, 2);
+  }).catch((e) => {
+    document.getElementById("health_out").textContent = String(e);
+  });
+}
+</script>
+{% endblock %}

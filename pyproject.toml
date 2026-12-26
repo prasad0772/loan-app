@@ -1,0 +1,35 @@
+[project]
+name = "credilens"
+version = "2.0.0"
+description = "In-Principle Loan Approval & Explainable AI Risk Prediction System (Flask + XGBoost + Exact TreeSHAP)"
+requires-python = ">=3.11"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = [
+    ".venv",
+    "legacy_models",
+    "graphify-out",
+    "floorplan",
+    "artifacts",
+    "data",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = [
+    "E501",  # line length handled by formatter / readability
+    "S311",  # non-cryptographic RNG acceptable for ML simulation
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]  # pytest assertions are expected
+
+[tool.bandit]
+exclude_dirs = [".venv", "tests", "legacy_models", "graphify-out", "floorplan"]
+skips = ["B101", "B311"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

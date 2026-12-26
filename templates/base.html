@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}CrediLens — Loan Approval & XAI Risk System{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script nonce="{{ csp_nonce() }}">
+    (function () {
+      try {
+        var saved = localStorage.getItem("credilens-theme");
+        var theme = saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('underwriting.home') if current_user else url_for('auth.login') }}">
+        <span class="brand-mark">CL</span>
+        <span>CrediLens</span>
+      </a>
+      <button type="button" class="nav-burger" id="nav_burger" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <nav class="nav-links" id="nav_menu" aria-label="Primary navigation">
+        {% if current_user %}
+          <a class="nav-link {% if request.endpoint in ['underwriting.home', 'underwriting.fetch_pan', 'underwriting.predict', 'underwriting.parse_document'] %}active{% endif %}" href="{{ url_for('underwriting.home') }}" data-i18n="nav_evaluate">Evaluate</a>
+          <a class="nav-link {% if request.endpoint == 'insights.model_insights' %}active{% endif %}" href="{{ url_for('insights.model_insights') }}" data-i18n="nav_insights">Model Insights</a>
+          <a class="nav-link {% if request.endpoint in ['underwriting.history_page', 'underwriting.history_detail', 'underwriting.compare'] %}active{% endif %}" href="{{ url_for('underwriting.history_page') }}" data-i18n="nav_history">History</a>
+          {% if current_user.role in ['officer', 'admin'] %}
+            <a class="nav-link {% if request.endpoint == 'officer.queue' %}active{% endif %}" href="{{ url_for('officer.queue') }}" data-i18n="nav_queue">Review Queue</a>
+            <a class="nav-link {% if request.endpoint == 'batch.batch_home' %}active{% endif %}" href="{{ url_for('batch.batch_home') }}" data-i18n="nav_batch">Batch CSV</a>
+            <a class="nav-link {% if request.endpoint == 'insights.portfolio' %}active{% endif %}" href="{{ url_for('insights.portfolio') }}" data-i18n="nav_portfolio">Portfolio</a>
+            <a class="nav-link {% if request.endpoint in ['customers.list_customers', 'customers.customer_applications'] %}active{% endif %}" href="{{ url_for('customers.list_customers') }}" data-i18n="nav_customers">Customers</a>
+          {% endif %}
+        {% else %}
+          <a class="nav-link {% if request.endpoint == 'auth.login' %}active{% endif %}" href="{{ url_for('auth.login') }}">Sign In</a>
+          <a class="nav-link {% if request.endpoint == 'auth.register' %}active{% endif %}" href="{{ url_for('auth.register') }}">Register</a>
+        {% endif %}
+        <button type="button" class="lang-toggle" id="lang_toggle" title="Switch language (English / Hindi)">हिं</button>
+        <button type="button" class="theme-toggle" id="theme_toggle" aria-label="Toggle dark mode" title="Toggle dark mode (shortcut: d)">
+          <span id="theme_icon" aria-hidden="true">☾</span>
+          <span id="theme_label">Dark</span>
+        </button>
+        {% if current_user %}
+          <details class="acct-menu">
+            <summary class="user-pill">{{ current_user.full_name }} · {{ current_user.role }} ▾</summary>
+            <div class="acct-dropdown">
+              <a href="{{ url_for('auth.change_password') }}" data-i18n="nav_password">Change Password</a>
+              {% if current_user.role == 'admin' %}
+                <a href="{{ url_for('auth.admin_users') }}" data-i18n="nav_users">Users</a>
+              {% endif %}
+              <form method="post" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="acct-logout" data-i18n="nav_logout">Sign Out</button>
+              </form>
+            </div>
+          </details>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div hidden data-flash-msg="{{ message }}" data-flash-tone="{{ category }}"></div>
+    {% endfor %}
+  {% endwith %}
+
+  <main class="page-wrap">
+    {% block content %}{% endblock %}
+  </main>
+
+  <div class="modal-backdrop" id="shortcuts_modal" hidden>
+    <div class="modal-box" role="dialog" aria-labelledby="sc_title">
+      <div class="card-header" style="margin-bottom:10px;">
+        <h3 class="card-title" id="sc_title">Keyboard Shortcuts</h3>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('shortcuts_modal').hidden=true">Close</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <tbody>
+            <tr><td><span class="kbd">d</span></td><td>Toggle Dark / Light mode</td></tr>
+            <tr><td><span class="kbd">/</span></td><td>Focus search input</td></tr>
+            <tr><td><span class="kbd">g</span> then <span class="kbd">e</span></td><td>Go to Evaluate</td></tr>
+            <tr><td><span class="kbd">g</span> then <span class="kbd">h</span></td><td>Go to History</td></tr>
+            <tr><td><span class="kbd">g</span> then <span class="kbd">m</span></td><td>Go to Model Insights</td></tr>
+            <tr><td><span class="kbd">g</span> then <span class="kbd">p</span></td><td>Go to Portfolio (Officer/Admin)</td></tr>
+            <tr><td><span class="kbd">g</span> then <span class="kbd">q</span></td><td>Go to Review Queue</td></tr>
+            <tr><td><span class="kbd">g</span> then <span class="kbd">b</span></td><td>Go to Batch CSV</td></tr>
+            <tr><td><span class="kbd">?</span></td><td>Toggle this help overlay</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    CrediLens — M.Tech Final Year Project &bull; Calibrated XGBoost &bull; Exact TreeSHAP Explainability &bull; FOIR Underwriting Policy &bull; Press <span class="kbd">?</span> for shortcuts<br>
+    <span style="font-size:11.5px;">Note: Academic demonstration system using synthetic INR-calibrated data alongside the UCI German Credit benchmark.</span>
+  </footer>
+
+  <script src="{{ url_for('static', filename='charts.js') }}"></script>
+  <script src="{{ url_for('static', filename='ux.js') }}"></script>
+  <script src="{{ url_for('static', filename='i18n.js') }}"></script>
+  <script nonce="{{ csp_nonce() }}">
+    (function () {
+      const btn = document.getElementById("theme_toggle");
+      const icon = document.getElementById("theme_icon");
+      const label = document.getElementById("theme_label");
+      const burger = document.getElementById("nav_burger");
+      const navMenu = document.getElementById("nav_menu");
+      function applyLabel(theme) {
+        if (!icon || !label) return;
+        icon.textContent = theme === "dark" ? "☀" : "☾";
+        label.textContent = theme === "dark" ? "Light" : "Dark";
+      }
+      applyLabel(document.documentElement.getAttribute("data-theme") || "light");
+      if (btn) {
+        btn.addEventListener("click", function () {
+          const next = (document.documentElement.getAttribute("data-theme") === "dark") ? "light" : "dark";
+          document.documentElement.setAttribute("data-theme", next);
+          try { localStorage.setItem("credilens-theme", next); } catch (e) {}
+          applyLabel(next);
+          window.dispatchEvent(new CustomEvent("credilens:theme-change", { detail: { theme: next } }));
+        });
+      }
+      if (burger && navMenu) {
+        burger.addEventListener("click", function () {
+          const open = navMenu.classList.toggle("open");
+          burger.setAttribute("aria-expanded", String(open));
+        });
+      }
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,61 @@
+name: CrediLens CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: ci-ephemeral-test-secret-key-do-not-use-in-prod-0123456789abcdef
+      CREDILENS_ADMIN_EMAIL: admin@credilens.local
+      CREDILENS_ADMIN_PASS: CiAdmin@12345
+      CREDILENS_OFFICER_EMAIL: officer@credilens.local
+      CREDILENS_OFFICER_PASS: CiOfficer@12345
+      CREDILENS_APPLICANT_EMAIL: applicant@credilens.local
+      CREDILENS_APPLICANT_PASS: CiApplicant@12345
+      ENABLE_API_DOCS: "1"
+      ENABLE_API_KEYS: "1"
+      ENABLE_MODEL_ADMIN: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Ruff lint
+        run: ruff check .
+
+      - name: Ruff format check
+        run: ruff format --check .
+
+      - name: Bandit security scan
+        run: bandit -c pyproject.toml -r app.py train.py ml routes services
+
+      - name: Verify model artifacts schema
+        run: |
+          python -c "import json; from pathlib import Path; m=json.loads(Path('artifacts/model_metadata.json').read_text()); assert len(m['default_features'])==40; assert m['shap_verification']['max_abs_diff']<1e-4; print('Artifacts OK:', m['model_version'])"
+
+      - name: Verify Alembic upgrade on empty DB
+        env:
+          AUTO_CREATE_TABLES: "0"
+          AUTO_SEED: "0"
+          DATABASE_URL: sqlite:////tmp/ci_mig.db
+          FLASK_APP: app:app
+        run: |
+          flask db upgrade
+          python -c "import sqlite3; c=sqlite3.connect('/tmp/ci_mig.db'); t={r[0] for r in c.execute('SELECT name FROM sqlite_master WHERE type=\"table\"')}; req={'customers','model_versions','users','api_keys','applications','audit_logs','batch_runs','review_events','alembic_version'}; assert req.issubset(t), t; print('Alembic tables OK:', sorted(t))"
+
+      - name: Run pytest suite
+        run: pytest -v

@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Batch CSV Underwriting — CrediLens{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1 data-i18n="batch_title">Batch CSV Underwriting</h1>
+    <p>Upload 1–500 loan applications in CSV format for vectorized XGBoost scoring, top-3 TreeSHAP reason codes, persistent DB storage, and optional commit into History &amp; Portfolio.</p>
+  </div>
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('batch.download_template') }}">Download Template CSV</a>
+</section>
+
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+<section class="card">
+  <form method="post" enctype="multipart/form-data" class="pan-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="csv_file">Upload Applicants CSV (max 2 MB / 500 rows)</label>
+      <input id="csv_file" name="csv_file" type="file" accept=".csv,text/csv" required>
+    </div>
+    <button type="submit" class="btn btn-primary" style="height:40px;">Run Bulk Scoring</button>
+  </form>
+</section>
+
+{% if result %}
+<section class="grid-6" style="margin-bottom:20px;">
+  <div class="kpi"><div class="kpi-label">Scored</div><div class="kpi-value">{{ result.summary.total }}</div></div>
+  <div class="kpi"><div class="kpi-label">Approved</div><div class="kpi-value approved">{{ result.summary.approved }}</div></div>
+  <div class="kpi"><div class="kpi-label">Review</div><div class="kpi-value review">{{ result.summary.review }}</div></div>
+  <div class="kpi"><div class="kpi-label">Rejected</div><div class="kpi-value rejected">{{ result.summary.rejected }}</div></div>
+  <div class="kpi"><div class="kpi-label">Avg PD</div><div class="kpi-value">{{ result.summary.avg_pd_pct }}%</div></div>
+  <div class="kpi"><div class="kpi-label">Total EL</div><div class="kpi-value sm">{{ result.summary.total_expected_loss|inr }}</div></div>
+</section>
+
+{% if result.errors %}
+  <div class="alert alert-warning">
+    <strong>{{ result.errors|length }} row(s) skipped due to validation errors:</strong>
+    {% for e in result.errors[:5] %}Row {{ e.row }}: {{ e.error }}{% if not loop.last %} | {% endif %}{% endfor %}
+  </div>
+{% endif %}
+
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">Scored Portfolio Preview{% if active_run %} — {{ active_run.id }}{% endif %}</h2>
+    {% if active_run %}
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        {% if not active_run.committed_to_history and result.summary.total > 0 %}
+          <form method="post" action="{{ url_for('batch.commit_batch', batch_id=active_run.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary btn-sm">Commit Batch to History DB</button>
+          </form>
+        {% elif active_run.committed_to_history %}
+          <span class="pill pill-approved">Committed to History</span>
+        {% endif %}
+        <a class="btn btn-primary btn-sm" href="{{ url_for('batch.download_results', batch_id=active_run.id) }}">Download Scored CSV</a>
+      </div>
+    {% endif %}
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Row</th><th>PAN</th><th>Decision</th><th>Tier</th><th class="num">PD %</th><th class="num">Recommended</th><th class="num">APR</th><th class="num">EL</th><th>Top 3 SHAP Drivers</th></tr></thead>
+      <tbody>
+        {% for r in result.rows %}
+          <tr>
+            <td>{{ r.row }}</td><td>{{ r.pan or '—' }}</td>
+            <td><span class="pill pill-{{ r.decision_tone }}">{{ r.decision }}</span></td>
+            <td>{{ r.risk_category }}</td>
+            <td class="num">{{ "%.1f"|format(r.pd_pct) }}%</td>
+            <td class="num">{{ r.recommended_loan|inr }}</td>
+            <td class="num">{{ "%.2f"|format(r.offered_apr_pct) }}%</td>
+            <td class="num">{{ r.expected_loss|inr }}</td>
+            <td style="font-size:12px;">{{ r.top_reasons }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{% if recent_runs %}
+<section class="card">
+  <h2 class="card-title" style="margin-bottom:10px;">Recent Saved Batch Runs</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Batch ID</th><th>File</th><th>Date (UTC)</th><th class="num">Scored</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for br in recent_runs %}
+          <tr>
+            <td><strong>{{ br.id }}</strong></td>
+            <td>{{ br.filename }}</td>
+            <td>{{ br.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td class="num">{{ br.total_rows }}</td>
+            <td>{% if br.committed_to_history %}<span class="pill pill-approved">Committed</span>{% else %}<span class="pill pill-neutral">Saved</span>{% endif %}</td>
+            <td style="display:flex; gap:6px;">
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('batch.batch_home', run=br.id) }}">Open</a>
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('batch.download_results', batch_id=br.id) }}">CSV</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

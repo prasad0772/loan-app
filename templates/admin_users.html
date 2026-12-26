@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}User Management — CrediLens{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>User &amp; Role Management</h1>
+    <p>Update role assignments or deactivate accounts. Admins cannot demote or disable their own account.</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Update</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td>{{ u.id }}</td>
+            <td><strong>{{ u.full_name }}</strong></td>
+            <td>{{ u.email }}</td>
+            <td colspan="3">
+              <form method="post" action="{{ url_for('auth.admin_update_user', user_id=u.id) }}" style="display:flex; gap:8px; align-items:center;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="role" aria-label="Role for {{ u.email }}" style="padding:6px 8px; border-radius:6px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text);">
+                  {% for r in all_roles %}
+                    <option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ r }}</option>
+                  {% endfor %}
+                </select>
+                <select name="is_active" aria-label="Status for {{ u.email }}" style="padding:6px 8px; border-radius:6px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text);">
+                  <option value="1" {% if u.is_active %}selected{% endif %}>Active</option>
+                  <option value="0" {% if not u.is_active %}selected{% endif %}>Disabled</option>
+                </select>
+                <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

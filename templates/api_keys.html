@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}API Keys — CrediLens{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>API Keys &amp; Programmatic Access</h1>
+    <p>Generate hashed bearer keys for calling <code>/api/predict</code>, <code>/api/history</code>, and other endpoints via <code>X-API-Key</code>.</p>
+  </div>
+</section>
+
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% if new_key %}
+  <div class="alert alert-success">
+    <strong>Copy this key now — it will not be shown again:</strong><br>
+    <code style="font-size:13px; user-select:all;">{{ new_key }}</code>
+  </div>
+{% endif %}
+
+<section class="card">
+  <h2 class="card-title" style="margin-bottom:12px;">Generate New API Key</h2>
+  <form method="post" class="pan-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="name">Key Label</label>
+      <input id="name" name="name" type="text" placeholder="e.g. CI Integration Test" maxlength="60" required>
+    </div>
+    <button type="submit" class="btn btn-primary" style="height:40px;">Create Key</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2 class="card-title" style="margin-bottom:12px;">Your Keys</h2>
+  {% if keys %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Prefix</th><th>Status</th><th>Last Used</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for k in keys %}
+            <tr>
+              <td><strong>{{ k.name }}</strong></td>
+              <td><code>{{ k.prefix }}…</code></td>
+              <td>{% if k.is_active %}<span class="pill pill-approved">Active</span>{% else %}<span class="pill pill-rejected">Revoked</span>{% endif %}</td>
+              <td>{{ k.last_used_at.strftime('%Y-%m-%d %H:%M') if k.last_used_at else 'Never' }}</td>
+              <td>
+                {% if k.is_active %}
+                  <form method="post" action="{{ url_for('auth.revoke_api_key', key_id=k.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger">Revoke</button>
+                  </form>
+                {% else %}—{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="card-subtitle">No API keys created yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

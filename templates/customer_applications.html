@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Applications for {{ customer.pan }} — CrediLens{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>Repeat Applications — {{ customer.pan }}</h1>
+    <p>Income: {{ customer.annual_inc|inr }} &bull; Savings: {{ customer.savings|inr }} &bull; {{ customer.home_ownership|home_label }} &bull; Utilization: {{ "%.0f"|format(customer.revol_util) }}%</p>
+  </div>
+  <div style="display:flex; gap:8px;">
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('customers.list_customers') }}">← Customers</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('underwriting.home', pan=customer.pan) }}">New Evaluation</a>
+  </div>
+</section>
+
+<section class="card">
+  {% if apps %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Decision ID</th><th>Evaluated</th><th>Decision</th><th>Tier</th><th class="num">PD %</th><th class="num">Requested</th><th class="num">Recommended</th><th class="num">APR</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for a in apps %}
+            <tr>
+              <td><a href="{{ url_for('underwriting.history_detail', record_id=a.id) }}"><strong>{{ a.id }}</strong></a></td>
+              <td>{{ a.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td><span class="pill pill-{{ a.decision_tone }}">{{ a.final_decision or a.decision }}</span></td>
+              <td>{{ a.risk_category }}</td>
+              <td class="num">{{ "%.1f"|format(a.risk_pct) }}%</td>
+              <td class="num">{{ a.requested_loan|inr }}</td>
+              <td class="num">{{ a.recommended_loan|inr }}</td>
+              <td class="num">{{ "%.2f"|format(a.offered_apr_pct or 0) }}%</td>
+              <td><a class="btn btn-secondary btn-sm" href="{{ url_for('underwriting.download_pdf', record_id=a.id) }}">PDF</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="card-subtitle">No applications recorded for {{ customer.pan }} yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

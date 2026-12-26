@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block title %}Evaluate Application — CrediLens{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div>
+    <h1 data-i18n="hero_title">In-Principle Loan Approval &amp; Explainable Risk Engine</h1>
+    <p>
+      Evaluate retail loan eligibility in INR using a calibrated XGBoost default-risk model,
+      exact per-applicant TreeSHAP explanations, conformal uncertainty bands, Basel Expected Loss pricing,
+      and Indian FOIR underwriting rules.
+    </p>
+  </div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('insights.model_insights') }}">View Model Metrics →</a>
+  </div>
+</section>
+
+{% if error %}
+  <div class="alert alert-error" role="alert"><strong>Validation Error:</strong> {{ error }}</div>
+{% endif %}
+{% if pan_notice %}
+  <div class="alert alert-info" role="status">{{ pan_notice }}</div>
+{% endif %}
+{% for w in doc_warnings %}
+  <div class="alert alert-warning">{{ w }}</div>
+{% endfor %}
+
+<!-- PAN Lookup + Salary Slip PDF Upload -->
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title" data-i18n="pan_title">Quick Customer Lookup (Optional Synthetic PAN)</h2>
+      </div>
+    </div>
+    <form action="{{ url_for('underwriting.fetch_pan') }}" method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="pan-row">
+        <div class="field {% if error_field == 'pan' %}has-error{% endif %}">
+          <label for="pan_lookup">PAN Number</label>
+          <input id="pan_lookup" name="pan" type="text" maxlength="10" placeholder="e.g. ABCDE1234F"
+                 value="{{ form_values.get('pan', '') }}" style="text-transform:uppercase;" required>
+        </div>
+        <button type="submit" class="btn btn-secondary" style="height:40px;" data-i18n="btn_fetch_pan">Fetch Customer Profile</button>
+      </div>
+    </form>
+    <div class="demo-chips" aria-label="One-click sample profiles">
+      {% for d in demo_pans %}
+        <a class="demo-chip" href="{{ url_for('underwriting.home', pan=d.pan) }}">
+          <strong>{{ d.pan }} · {{ d.label }}</strong>
+          <span>{{ d.hint }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title" data-i18n="doc_title">Auto-Fill from Salary Slip / Bank Statement PDF</h2>
+        <p class="card-subtitle">Parsed strictly in memory via <code>pypdf</code> (never saved to disk). {% if ocr_available %}Tesseract OCR available.{% else %}Digital text PDFs supported; install Tesseract locally for scanned images.{% endif %}</p>
+      </div>
+    </div>
+    <form action="{{ url_for('underwriting.parse_document') }}" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="pan-row">
+        <div class="field">
+          <label for="document_pdf">Salary Slip / Statement PDF (max 5 MB)</label>
+          <input id="document_pdf" name="document_pdf" type="file" accept="application/pdf,.pdf" required>
+        </div>
+        <button type="submit" class="btn btn-secondary" style="height:40px;">Extract &amp; Preview</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<!-- Main Loan Application Form -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title" data-i18n="form_title">Loan Application Details</h2>
+      <p class="card-subtitle">All currency amounts in INR (₹). Drafts auto-save locally in your browser.</p>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" id="restore_draft_btn" class="btn btn-secondary btn-sm" style="display:none;">Restore Draft</button>
+      <button type="button" id="clear_draft_btn" class="btn btn-secondary btn-sm">Clear Draft</button>
+    </div>
+  </div>
+
+  <form action="{{ url_for('underwriting.predict') }}" method="post" id="loan_form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="pan" value="{{ form_values.get('pan', '') }}">
+
+    <div class="section-divider" data-i18n="sec_loan">1. Requested Loan Terms</div>
+    <div class="grid-3">
+      <div class="field {% if error_field == 'loan_amnt' %}has-error{% endif %}">
+        <label for="loan_amnt" data-i18n="lbl_loan_amnt">Requested Loan Amount (₹)</label>
+        <input id="loan_amnt" name="loan_amnt" type="number" step="any"
+               min="{{ bounds.loan_amnt[0]|int }}" max="{{ bounds.loan_amnt[1]|int }}"
+               value="{{ form_values.get('loan_amnt', '') }}" placeholder="e.g. 500000" required>
+        <div class="preset-row">
+          <button type="button" class="preset-chip" data-preset-target="loan_amnt" data-preset-value="100000">₹1L</button>
+          <button type="button" class="preset-chip" data-preset-target="loan_amnt" data-preset-value="300000">₹3L</button>
+          <button type="button" class="preset-chip" data-preset-target="loan_amnt" data-preset-value="500000">₹5L</button>
+          <button type="button" class="preset-chip" data-preset-target="loan_amnt" data-preset-value="1000000">₹10L</button>
+          <button type="button" class="preset-chip" data-preset-target="loan_amnt" data-preset-value="2500000">₹25L</button>
+          <button type="button" class="preset-chip" data-preset-target="loan_amnt" data-preset-value="5000000">₹50L</button>
+        </div>
+      </div>
+      <div class="field {% if error_field == 'installment' %}has-error{% endif %}">
+        <label for="installment" data-i18n="lbl_installment">Proposed Monthly EMI (₹)</label>
+        <input id="installment" name="installment" type="number" step="any"
+               min="{{ bounds.installment[0]|int }}" max="{{ bounds.installment[1]|int }}"
+               value="{{ form_values.get('installment', '') }}" placeholder="e.g. 12000" required>
+        <span class="hint">Monthly amount you intend to pay</span>
+      </div>
+      <div class="field {% if error_field == 'purpose' %}has-error{% endif %}">
+        <label for="purpose" data-i18n="lbl_purpose">Loan Purpose</label>
+        <select id="purpose" name="purpose" required>
+          {% set sel_purpose = form_values.get('purpose', 'personal') %}
+          {% for code, label in purpose_categories %}
+            <option value="{{ code }}" {% if sel_purpose == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider" data-i18n="sec_income">2. Income, Obligations &amp; Stability</div>
+    <div class="grid-3">
+      <div class="field {% if error_field == 'annual_inc' %}has-error{% endif %}">
+        <label for="annual_inc" data-i18n="lbl_annual_inc">Annual Gross Income (₹)</label>
+        <input id="annual_inc" name="annual_inc" type="number" step="any"
+               min="{{ bounds.annual_inc[0]|int }}" max="{{ bounds.annual_inc[1]|int }}"
+               value="{{ form_values.get('annual_inc', '') }}" placeholder="e.g. 850000" required>
+        <div class="preset-row">
+          <button type="button" class="preset-chip" data-preset-target="annual_inc" data-preset-value="360000">₹3.6L</button>
+          <button type="button" class="preset-chip" data-preset-target="annual_inc" data-preset-value="600000">₹6L</button>
+          <button type="button" class="preset-chip" data-preset-target="annual_inc" data-preset-value="1200000">₹12L</button>
+          <button type="button" class="preset-chip" data-preset-target="annual_inc" data-preset-value="2400000">₹24L</button>
+        </div>
+      </div>
+      <div class="field {% if error_field == 'monthly_debt' %}has-error{% endif %}">
+        <label for="monthly_debt" data-i18n="lbl_monthly_debt">Other Monthly Obligations (₹)</label>
+        <input id="monthly_debt" name="monthly_debt" type="number" step="any" min="0" max="{{ bounds.monthly_debt[1]|int }}"
+               value="{{ form_values.get('monthly_debt', '0') }}" placeholder="e.g. 6000" required>
+        <span class="hint">Exclude existing loan EMIs (cards, rent, etc.)</span>
+      </div>
+      <div class="field {% if error_field == 'emp_length' %}has-error{% endif %}">
+        <label for="emp_length" data-i18n="lbl_emp_length">Employment Experience (Years)</label>
+        <input id="emp_length" name="emp_length" type="number" step="0.5" min="0" max="{{ bounds.emp_length[1]|int }}"
+               value="{{ form_values.get('emp_length', '') }}" placeholder="e.g. 5" required>
+        <span class="hint">0 – {{ bounds.emp_length[1]|int }} years</span>
+      </div>
+      <div class="field {% if error_field == 'savings' %}has-error{% endif %}">
+        <label for="savings" data-i18n="lbl_savings">Liquid Savings / Bank Balance (₹)</label>
+        <input id="savings" name="savings" type="number" step="any" min="0" max="{{ bounds.savings[1]|int }}"
+               value="{{ form_values.get('savings', '') }}" placeholder="e.g. 150000" required>
+      </div>
+      <div class="field {% if error_field == 'home_ownership' %}has-error{% endif %}">
+        <label for="home_ownership" data-i18n="lbl_home">Home Ownership</label>
+        <select id="home_ownership" name="home_ownership" required>
+          {% set sel_home = form_values.get('home_ownership', 'RENT')|upper %}
+          {% for code, label in home_categories %}
+            <option value="{{ code }}" {% if sel_home == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field {% if error_field == 'collateral' %}has-error{% endif %}">
+        <label for="collateral" data-i18n="lbl_collateral">Collateral Available?</label>
+        {% set sel_col = form_values.get('collateral', '')|string %}
+        <select id="collateral" name="collateral" required>
+          <option value="">Select option</option>
+          <option value="1" {% if sel_col in ['1', 'yes', 'true'] %}selected{% endif %}>Yes — Secured Collateral</option>
+          <option value="0" {% if sel_col in ['0', 'no', 'false'] %}selected{% endif %}>No — Unsecured</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider" data-i18n="sec_credit">3. Credit Profile</div>
+    <div class="grid-4">
+      <div class="field {% if error_field == 'delinq_2yrs' %}has-error{% endif %}">
+        <label for="delinq_2yrs" data-i18n="lbl_delinq">Delinquencies (Last 2 Yrs)</label>
+        <input id="delinq_2yrs" name="delinq_2yrs" type="number" step="1" min="0" max="20" value="{{ form_values.get('delinq_2yrs', '0') }}" required>
+      </div>
+      <div class="field {% if error_field == 'pub_rec' %}has-error{% endif %}">
+        <label for="pub_rec" data-i18n="lbl_pub_rec">Public Derogatory Records</label>
+        <input id="pub_rec" name="pub_rec" type="number" step="1" min="0" max="20" value="{{ form_values.get('pub_rec', '0') }}" required>
+      </div>
+      <div class="field {% if error_field == 'revol_util' %}has-error{% endif %}">
+        <label for="revol_util" data-i18n="lbl_revol">Credit Utilization (%)</label>
+        <input id="revol_util" name="revol_util" type="number" step="0.1" min="0" max="100" value="{{ form_values.get('revol_util', '30') }}" required>
+      </div>
+      <div class="field {% if error_field == 'total_acc' %}has-error{% endif %}">
+        <label for="total_acc" data-i18n="lbl_total_acc">Total Credit Accounts</label>
+        <input id="total_acc" name="total_acc" type="number" step="1" min="1" max="60" value="{{ form_values.get('total_acc', '6') }}" required>
+      </div>
+    </div>
+
+    <div class="section-divider" data-i18n="sec_existing">4. Existing Active Loan Details</div>
+    {% set sel_existing = form_values.get('has_existing_loan', 'no')|string|lower %}
+    <div class="grid-3">
+      <div class="field {% if error_field == 'has_existing_loan' %}has-error{% endif %}">
+        <label for="has_existing_loan">Do you have an active existing loan?</label>
+        <select id="has_existing_loan" name="has_existing_loan" required onchange="toggleExistingLoan()">
+          <option value="no" {% if sel_existing in ['no', '0', 'false', ''] %}selected{% endif %}>No</option>
+          <option value="yes" {% if sel_existing in ['yes', '1', 'true'] %}selected{% endif %}>Yes</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="existing_loan_section" class="grid-4" style="margin-top:14px;">
+      <div class="field {% if error_field == 'existing_loan_amount' %}has-error{% endif %}">
+        <label for="existing_loan_amount">Original Loan Amount (₹)</label>
+        <input id="existing_loan_amount" name="existing_loan_amount" type="number" step="any" min="1" value="{{ form_values.get('existing_loan_amount', '') }}">
+      </div>
+      <div class="field {% if error_field == 'existing_loan_remaining' %}has-error{% endif %}">
+        <label for="existing_loan_remaining">Remaining Principal (₹)</label>
+        <input id="existing_loan_remaining" name="existing_loan_remaining" type="number" step="any" min="1" value="{{ form_values.get('existing_loan_remaining', '') }}">
+      </div>
+      <div class="field {% if error_field == 'existing_loan_emi' %}has-error{% endif %}">
+        <label for="existing_loan_emi">Existing Monthly EMI (₹)</label>
+        <input id="existing_loan_emi" name="existing_loan_emi" type="number" step="any" min="1" value="{{ form_values.get('existing_loan_emi', '') }}">
+      </div>
+      <div class="field {% if error_field == 'existing_loan_tenure' %}has-error{% endif %}">
+        <label for="existing_loan_tenure">Remaining Tenure (Months)</label>
+        <input id="existing_loan_tenure" name="existing_loan_tenure" type="number" step="1" min="1" max="360" value="{{ form_values.get('existing_loan_tenure', '') }}">
+      </div>
+    </div>
+
+    <div class="live-preview" aria-live="polite">
+      <div><div class="lp-label">Est. Monthly Income</div><div class="lp-val" id="lp_income">—</div></div>
+      <div><div class="lp-label">FOIR Safe EMI Cap ({{ safe_foir_pct|int }}%)</div><div class="lp-val" id="lp_safe_emi">—</div></div>
+      <div><div class="lp-label">Projected Total FOIR</div><div class="lp-val" id="lp_foir">—</div></div>
+      <div><div class="lp-label">Est. Repayment Tenure</div><div class="lp-val" id="lp_tenure">—</div></div>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-lg" data-i18n="btn_submit">Run Risk Assessment &amp; Generate XAI Report</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce() }}">
+const BASE_RATE = {{ base_rate_pct }};
+const SAFE_FOIR = {{ safe_foir_pct / 100.0 }};
+
+function toggleExistingLoan() {
+  const isYes = document.getElementById("has_existing_loan").value === "yes";
+  const section = document.getElementById("existing_loan_section");
+  const ids = ["existing_loan_amount", "existing_loan_remaining", "existing_loan_emi", "existing_loan_tenure"];
+  section.style.display = isYes ? "grid" : "none";
+  ids.forEach((id) => {
+    const el = document.getElementById(id);
+    el.required = isYes;
+    if (!isYes) { el.min = "0"; el.value = "0"; }
+    else { el.min = "1"; if (el.value === "0") el.value = ""; }
+  });
+  updateLivePreview();
+}
+
+function updateLivePreview() {
+  const annualInc = parseFloat(document.getElementById("annual_inc").value) || 0;
+  const loanAmnt = parseFloat(document.getElementById("loan_amnt").value) || 0;
+  const emi = parseFloat(document.getElementById("installment").value) || 0;
+  const otherDebt = parseFloat(document.getElementById("monthly_debt").value) || 0;
+  const isYes = document.getElementById("has_existing_loan").value === "yes";
+  const existingEmi = isYes ? (parseFloat(document.getElementById("existing_loan_emi").value) || 0) : 0;
+
+  if (annualInc <= 0) {
+    ["lp_income", "lp_safe_emi", "lp_foir", "lp_tenure"].forEach((id) => document.getElementById(id).textContent = "—");
+    return;
+  }
+  const mInc = annualInc / 12;
+  const safeCap = Math.max(0, SAFE_FOIR * mInc - otherDebt - existingEmi);
+  const foir = ((otherDebt + existingEmi + emi) / mInc) * 100;
+  const months = (loanAmnt > 0 && emi > 0) ? calcMonths(loanAmnt, emi, BASE_RATE) : null;
+
+  document.getElementById("lp_income").textContent = formatINR(mInc);
+  document.getElementById("lp_safe_emi").textContent = formatINR(safeCap);
+  const foirEl = document.getElementById("lp_foir");
+  foirEl.textContent = `${foir.toFixed(1)}%`;
+  foirEl.style.color = foir > 60 ? "var(--rejected)" : (foir > 50 ? "var(--review)" : "var(--approved)");
+  document.getElementById("lp_tenure").textContent = months ? `${months} months` : (loanAmnt > 0 && emi > 0 ? "EMI < Interest" : "—");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  toggleExistingLoan();
+  ["annual_inc", "loan_amnt", "installment", "monthly_debt", "existing_loan_emi"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("input", updateLivePreview);
+  });
+});
+</script>
+{% endblock %}

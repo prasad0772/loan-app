@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block title %}Decision {{ record_id }} — CrediLens{% endblock %}
+
+{% block content %}
+<div class="actions-bar no-print">
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('underwriting.home') }}">← New Evaluation</a>
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('underwriting.history_page') }}">View History</a>
+  <a class="btn btn-primary btn-sm" href="{{ url_for('underwriting.download_pdf', record_id=record_id) }}" data-i18n="btn_pdf">Download PDF Letter</a>
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('underwriting.compare', preset_for=record_id) }}">Compare Scenarios</a>
+  <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()" data-i18n="btn_print">Print View</button>
+  {% if app_record and app_record.workflow_status == 'pending_review' %}
+    <span class="pill pill-review">Pending Officer Review</span>
+  {% elif app_record and app_record.workflow_status == 'in_review' %}
+    <span class="pill pill-blue">In Officer Review</span>
+  {% endif %}
+</div>
+
+{% set shown_decision = app_record.final_decision if (app_record and app_record.final_decision) else result.decision %}
+<!-- Decision Hero Banner -->
+<section class="decision-banner {{ app_record.decision_tone if app_record else result.decision_tone }}">
+  <div>
+    <div class="decision-label">In-Principle Underwriting Decision</div>
+    <h1 class="decision-title">{{ shown_decision }}</h1>
+    <p style="margin:0; font-size:15px;">
+      {% if result.decision_tone == 'rejected' and not (app_record and app_record.final_decision == 'Approved') %}
+        Application declined under current risk or repayment policy constraints. Recommended exposure is <strong>{{ 0|inr }}</strong>.
+      {% else %}
+        Recommended loan exposure of <strong>{{ result.recommended_loan|inr }}</strong>
+        ({{ result.approval_percentage }}% of requested {{ result.requested_loan|inr }}) over
+        <strong>{{ result.final_tenure }} months</strong> &bull; Risk-adjusted APR: <strong>{{ result.offered_apr_pct }}% p.a.</strong>
+      {% endif %}
+    </p>
+    <div class="meta-row">
+      <span><strong>Decision ID:</strong> {{ record_id }}</span>
+      <span><strong>Evaluated:</strong> {{ evaluated_at }}</span>
+      <span><strong>Model:</strong> XGBoost</span>
+      {% if application.pan %}<span><strong>PAN:</strong> {{ application.pan }}</span>{% endif %}
+      <span><strong>Purpose:</strong> {{ application.purpose|purpose_label }}</span>
+    </div>
+  </div>
+  <div class="gauge-box">
+    <div id="risk_gauge"></div>
+    <div style="font-size:11.5px; margin-top:2px;">
+      90% Band: <strong>{{ result.pd_low_pct }}% – {{ result.pd_high_pct }}%</strong> PD
+    </div>
+  </div>
+</section>
+
+<!-- Top KPI Strip -->
+<section class="grid-6" style="margin-bottom:20px;">
+  <div class="kpi"><div class="kpi-label">Requested</div><div class="kpi-value sm">{{ result.requested_loan|inr }}</div><div class="kpi-note">{{ application.home_ownership|home_label }}</div></div>
+  <div class="kpi"><div class="kpi-label">Recommended</div><div class="kpi-value sm {{ result.decision_tone }}">{{ result.recommended_loan|inr }}</div><div class="kpi-note">{% if result.recommended_loan > 0 %}{{ result.loan_lower|inr }}–{{ result.loan_upper|inr }}{% else %}Declined (₹ 0){% endif %}</div></div>
+  <div class="kpi"><div class="kpi-label">Total FOIR</div><div class="kpi-value sm {% if result.foir_pct > result.caution_foir_limit_pct %}rejected{% elif result.foir_pct > result.safe_foir_limit_pct %}review{% else %}approved{% endif %}">{{ result.foir_pct }}%</div><div class="kpi-note">Safe Limit: {{ result.safe_foir_limit_pct|int }}%</div></div>
+  <div class="kpi"><div class="kpi-label">Risk-Based APR</div><div class="kpi-value sm">{{ result.offered_apr_pct }}%</div><div class="kpi-note">Base calc: {{ result.base_interest_rate_pct }}%</div></div>
+  <div class="kpi"><div class="kpi-label">Expected Loss</div><div class="kpi-value sm">{{ result.expected_loss|inr }}</div><div class="kpi-note">LGD {{ result.lgd_pct }}% · EL {{ result.el_rate_pct }}%</div></div>
+  <div class="kpi"><div class="kpi-label">Savings Runway</div><div class="kpi-value sm">{{ result.savings_months }} mo</div><div class="kpi-note">Balance: {{ application.savings|inr }}</div></div>
+</section>
+
+<!-- Counterfactual Recourse ("Path to Approval") -->
+{% if recourse %}
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Actionable Path to Approval (Counterfactual Recourse)</h2>
+      <p class="card-subtitle">Minimal adjustments over mutable factors only (past delinquencies, public records, income, and experience are never altered).</p>
+    </div>
+  </div>
+  <div class="grid-3">
+    {% for r in recourse %}
+      <div class="recourse-card {% if not r.flips_to_approved %}partial{% endif %}">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+          <strong style="font-size:14px;">{{ r.title }}</strong>
+          <span class="pill pill-{{ r.new_decision_tone }}">{{ r.new_decision }}</span>
+        </div>
+        <ul class="notes-list" style="font-size:12.5px; margin-bottom:10px;">
+          {% for ch in r.changes %}<li>{{ ch }}</li>{% endfor %}
+        </ul>
+        <div style="font-size:12px; color:var(--text-subtle); margin-bottom:10px;">
+          PD: <strong>{{ r.new_pd_pct }}%</strong> ({{ '%+.1f'|format(r.pd_delta_pct) }} pp) · FOIR: <strong>{{ r.new_foir_pct }}%</strong>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm no-print" onclick='window.applyRecourseToSimulator && window.applyRecourseToSimulator({{ r.scenario_overrides | tojson }})'>Try in Live What-If</button>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Adverse Action Reason Codes (for non-approved outcomes) -->
+{% if result.adverse_action_codes %}
+<section class="card">
+  <h2 class="card-title" style="margin-bottom:8px;">Standardized Adverse Action / Caution Reason Codes</h2>
+  <div class="grid-2">
+    {% for aa in result.adverse_action_codes %}
+      <div class="kpi" style="display:flex; gap:10px; align-items:center;">
+        <span class="pill pill-rejected">{{ aa.code }}</span>
+        <span style="font-size:13.5px;">{{ aa.reason }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Explainable AI: Exact TreeSHAP Panel -->
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title" data-i18n="shap_title">Explainable AI — Exact Per-Applicant TreeSHAP Breakdown</h2>
+      <p class="card-subtitle">
+        Baseline <strong>{{ explanation.base_probability_pct }}% PD</strong> (logit {{ explanation.base_logit }}) →
+        Applicant <strong>{{ explanation.final_probability_pct }}% PD</strong> (logit {{ explanation.final_logit }}).
+      </p>
+    </div>
+    <span class="pill pill-approved">Additivity Error: {{ explanation.additivity_error }}</span>
+  </div>
+  <div class="chart-legend" style="margin-bottom:12px; margin-top:0;">
+    <span><span class="legend-dot" style="background:#dc2626;"></span>Increases Default Risk (+ log-odds)</span>
+    <span><span class="legend-dot" style="background:#059669;"></span>Reduces Default Risk (− log-odds)</span>
+  </div>
+  <div class="shap-list" role="list">
+    {% for item in explanation.top_contributions %}
+      <div class="shap-row" title="{{ item.label }} = {{ item.display_value }} | SHAP: {{ '%+.4f'|format(item.shap_value) }}">
+        <div><span class="shap-feat-name">{{ item.label }}</span><span class="shap-feat-val">Value: {{ item.display_value }}</span></div>
+        <div class="shap-track"><div class="shap-center"></div><div class="shap-bar {% if item.direction == 'increases_risk' %}up{% else %}down{% endif %}" style="width: {{ (item.bar_pct / 2.0)|round(1) }}%;"></div></div>
+        <div class="shap-num {% if item.direction == 'increases_risk' %}up{% else %}down{% endif %}">{{ "%+.3f"|format(item.shap_value) }}</div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Pricing Decomposition, Affordability & Policy -->
+<div class="grid-2">
+  <section class="card">
+    <h2 class="card-title" style="margin-bottom:10px;">EMI, Uncertainty &amp; Risk-Based Pricing</h2>
+    {% if result.emi_capped_by_foir %}
+      <div class="alert alert-warning">
+        Proposed EMI ({{ result.user_emi|inr }}) exceeds your {{ result.safe_foir_limit_pct|int }}% FOIR-safe cap ({{ result.safe_emi_capacity|inr }}). Policy used <strong>{{ result.emi_considered|inr }}/mo</strong>.
+      </div>
+    {% endif %}
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          <tr><td>Proposed / Considered EMI</td><td class="num"><strong>{{ result.user_emi|inr }}</strong> / {{ result.emi_considered|inr }}</td></tr>
+          <tr><td>ML Affordable EMI (90% Conformal Band)</td><td class="num">{{ result.ml_predicted_emi|inr }} ({{ result.ml_emi_low|inr }}–{{ result.ml_emi_high|inr }})</td></tr>
+          <tr><td>Required EMI ({{ result.max_allowed_tenure }} mo)</td><td class="num">{{ result.required_emi|inr }}</td></tr>
+          <tr><td>Shortfall (User / FOIR-Capped)</td><td class="num">{{ result.emi_shortfall_user|inr }} / {{ result.emi_shortfall_capacity|inr }}</td></tr>
+          <tr><td>Basel Expected Loss (Diagnostic)</td><td class="num">{{ result.diagnostic_expected_loss|inr }} (LGD {{ result.lgd_pct }}%)</td></tr>
+          {% if result.pricing_breakdown %}
+          <tr><td>APR: Funding + OpEx + Risk Spread</td><td class="num">{{ result.pricing_breakdown.funding_rate_pct }}% + {{ result.pricing_breakdown.opex_spread_pct }}% + {{ result.pricing_breakdown.risk_spread_pct }}%</td></tr>
+          <tr><td>APR Discounts (Collateral / Liquidity)</td><td class="num">−{{ result.pricing_breakdown.collateral_discount_pct }}% / −{{ result.pricing_breakdown.liquidity_discount_pct }}%</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title" style="margin-bottom:10px;">Underwriting Policy Rationale</h2>
+    <ul class="notes-list">
+      {% for note in result.policy_notes %}<li>{{ note }}</li>{% endfor %}
+    </ul>
+    {% if app_record and app_record.shadow_result_json %}
+      <div class="alert alert-info" style="margin-top:14px; margin-bottom:0; font-size:12.5px;">
+        <strong>Shadow Model A/B (v{{ app_record.shadow_result_json.version }}):</strong>
+        {{ app_record.shadow_result_json.decision }} · PD {{ app_record.shadow_result_json.risk_pct }}%
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+<!-- Live ML What-If Re-Scoring Simulator -->
+<section class="card no-print">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Live ML What-If Re-Scoring Simulator</h2>
+      <p class="card-subtitle">Adjust sliders to re-score the calibrated XGBoost model &amp; TreeSHAP bars in real time (does not clutter saved history).</p>
+    </div>
+    <span class="pill pill-blue" id="sim_live_status">Ready</span>
+  </div>
+  <div class="grid-4" style="margin-bottom:14px;">
+    <div class="sim-slider">
+      <label for="sim_amount">Loan Amount <strong id="sim_amount_lbl">{{ result.requested_loan|inr }}</strong></label>
+      <input id="sim_amount" type="range" min="10000" max="{{ [result.requested_loan * 1.5, 2500000]|max|int }}" step="10000" value="{{ result.requested_loan|int }}">
+    </div>
+    <div class="sim-slider">
+      <label for="sim_emi">Monthly EMI <strong id="sim_emi_lbl">{{ result.user_emi|inr }}</strong></label>
+      <input id="sim_emi" type="range" min="500" max="{{ [result.user_emi * 2, 100000]|max|int }}" step="500" value="{{ result.user_emi|int }}">
+    </div>
+    <div class="sim-slider">
+      <label for="sim_savings">Liquid Savings <strong id="sim_savings_lbl">{{ application.savings|inr }}</strong></label>
+      <input id="sim_savings" type="range" min="0" max="{{ [application.savings * 2, 1500000]|max|int }}" step="10000" value="{{ application.savings|int }}">
+    </div>
+    <div class="sim-slider">
+      <label for="sim_util">Utilization <strong id="sim_util_lbl">{{ application.revol_util|int }}%</strong></label>
+      <input id="sim_util" type="range" min="0" max="100" step="1" value="{{ application.revol_util|int }}">
+    </div>
+  </div>
+  <label style="display:inline-flex; gap:8px; align-items:center; font-size:13.5px; font-weight:600; margin-bottom:14px; cursor:pointer;">
+    <input type="checkbox" id="sim_collateral" {% if application.collateral == 1 %}checked{% endif %}>
+    Offer Qualifying Collateral (Secured)
+  </label>
+  <div class="grid-5" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:14px;">
+    <div class="kpi"><div class="kpi-label">Live Decision</div><div class="kpi-value sm {{ result.decision_tone }}" id="sim_decision">{{ result.decision }}</div></div>
+    <div class="kpi"><div class="kpi-label">Live PD (90% Band)</div><div class="kpi-value sm" id="sim_pd">{{ result.risk_pct }}% ({{ result.pd_low_pct }}–{{ result.pd_high_pct }}%)</div></div>
+    <div class="kpi"><div class="kpi-label">Live FOIR</div><div class="kpi-value sm" id="sim_foir">{{ result.foir_pct }}%</div></div>
+    <div class="kpi"><div class="kpi-label">Live APR</div><div class="kpi-value sm" id="sim_apr">{{ result.offered_apr_pct }}%</div></div>
+    <div class="kpi"><div class="kpi-label">Live Expected Loss</div><div class="kpi-value sm" id="sim_el">{{ result.expected_loss|inr }}</div></div>
+  </div>
+  <div class="shap-list" id="sim_shap_live"></div>
+</section>
+
+<!-- Amortization Schedule -->
+{% if result.amortization and result.amortization.schedule %}
+<section class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Amortization Schedule</h2>
+      <p class="card-subtitle">{{ result.recommended_loan|inr }} at {{ result.base_interest_rate_pct }}% p.a. over {{ result.final_tenure }} mo (Total Interest: {{ result.amortization.total_interest|inr }}).</p>
+    </div>
+  </div>
+  <div id="amort_chart"></div>
+  <details style="margin-top:12px;">
+    <summary style="cursor:pointer; font-weight:600; color:var(--primary); font-size:13.5px;">View Year-by-Year Table</summary>
+    <div class="table-wrap" style="margin-top:8px;">
+      <table>
+        <thead><tr><th>Year</th><th class="num">Months</th><th class="num">Principal</th><th class="num">Interest</th><th class="num">Balance</th></tr></thead>
+        <tbody>
+          {% for row in result.amortization.schedule %}
+            <tr><td>Year {{ row.year }}</td><td class="num">{{ row.months_elapsed }}</td><td class="num">{{ row.principal_paid|inr }}</td><td class="num">{{ row.interest_paid|inr }}</td><td class="num">{{ row.ending_balance|inr }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+{% endif %}
+
+<!-- Credit Officer Manual Review Panel & Immutable Audit Timeline -->
+{% if review_events or (current_user and current_user.role in ['officer', 'admin'] and app_record) %}
+<section class="card no-print">
+  <h2 class="card-title" style="margin-bottom:12px;">Manual Review &amp; Decision Audit Timeline</h2>
+  {% if review_events %}
+    <div class="timeline" style="margin-bottom:16px;">
+      {% for ev in review_events %}
+        <div class="timeline-item">
+          <strong>{{ ev.reviewer_name }}</strong> &bull;
+          <span class="pill pill-neutral">{{ ev.from_status }} → {{ ev.to_status }}</span>
+          {% if ev.override_decision %}<span class="pill pill-blue">{{ ev.override_decision }}</span>{% endif %}
+          <span style="font-size:12px; color:var(--text-subtle);">{{ ev.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+          <p style="margin:4px 0 0; font-size:13.5px;">{{ ev.remark }}</p>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+  {% if current_user and current_user.role in ['officer', 'admin'] and app_record %}
+    <form method="post" action="{{ url_for('officer.submit_review', record_id=record_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="field">
+          <label for="review_action">Underwriting Action</label>
+          <select id="review_action" name="action" required>
+            <option value="claim">Claim &amp; Mark In Review</option>
+            <option value="approve">Override / Approve</option>
+            <option value="approve_conditions">Approve with Conditions</option>
+            <option value="decline">Override / Decline</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="review_remark">Mandatory Justification Remark</label>
+          <input id="review_remark" name="remark" type="text" placeholder="Explain basis for review or override" required>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">Record Review Decision</button>
+    </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='whatif.js') }}"></script>
+<script nonce="{{ csp_nonce() }}">
+const AMORT_DATA = {{ result.amortization.schedule | tojson }};
+const BASE_APP = {{ application | tojson }};
+
+function renderResultCharts() {
+  renderRiskGauge("risk_gauge", {{ result.risk_pct }}, {{ result.risk_category | tojson }});
+  if (AMORT_DATA && AMORT_DATA.length > 0) renderAmortizationChart("amort_chart", AMORT_DATA);
+}
+document.addEventListener("DOMContentLoaded", () => {
+  renderResultCharts();
+  initLiveWhatIf(BASE_APP, {{ result.safe_emi_capacity }}, {{ result.monthly_income }}, {{ result.total_existing_obligations }});
+});
+window.addEventListener("credilens:theme-change", renderResultCharts);
+</script>
+{% endblock %}
