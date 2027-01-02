@@ -32,4 +32,5 @@ skips = ["B101", "B311"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-q"
